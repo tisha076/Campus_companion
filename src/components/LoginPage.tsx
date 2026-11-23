@@ -23,13 +23,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSubmitted, setForgotSubmitted] = useState(false);
 
+  // NORMALIZE DATABASE ROLE
+  const normalizeRole = (role: string | undefined): UserProfile['role'] => {
+    switch (role?.toLowerCase()) {
+      case 'teacher':
+        return 'Teacher';
+      case 'admin':
+        return 'Admin';
+      default:
+        return 'Student';
+    }
+  };
+
   // REAL BACKEND LOGIN
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
     if (!email || !password) {
-      setErrorMessage('Please enter both your university email and password.');
+      setErrorMessage(
+        'Please enter both your university email and password.'
+      );
       return;
     }
 
@@ -43,30 +57,48 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     try {
       const data = await loginUser(email, password);
 
+      if (!data.token || !data.user) {
+        throw new Error('Invalid login response from server.');
+      }
+
+      // CLEAR OLD TOKENS
+      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
+
+      // SAVE AUTHENTICATION TOKEN
       if (rememberMe) {
         localStorage.setItem('token', data.token);
       } else {
         sessionStorage.setItem('token', data.token);
       }
 
+      // CREATE LOGGED-IN USER PROFILE
       const loggedInUser: UserProfile = {
         ...initialUserProfile,
         name: data.user.full_name,
         email: data.user.email,
-        studentId: String(data.user.user_id),
+        studentId: String(data.user.student_id || ''),
+        major: data.user.department || '',
+        role: normalizeRole(data.user.role),
       };
 
       onLoginSuccess(loggedInUser);
 
     } catch (error: any) {
+      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
+
       setErrorMessage(
-        error.response?.data?.message || 'Login failed. Please try again.'
+        error.response?.data?.message ||
+        error.message ||
+        'Login failed. Please check your email and password.'
       );
     } finally {
       setIsLoading(false);
     }
   };
 
+  // FORGOT PASSWORD
   const handleForgotSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -82,6 +114,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     >
       <div className="w-100 max-w-md mx-auto">
 
+        {/* BACK TO HOME */}
         <div className="mb-3 text-center text-sm-start">
           <button
             onClick={() => onNavigate('landing')}
@@ -92,6 +125,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </button>
         </div>
 
+        {/* LOGIN CARD */}
         <div className="glass-card p-4 p-sm-5 rounded-4 shadow-lg border">
 
           <div className="text-center mb-4">
@@ -111,6 +145,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </p>
           </div>
 
+          {/* ERROR MESSAGE */}
           {errorMessage && (
             <div className="alert alert-danger rounded-3 p-3 mb-4 small d-flex align-items-center gap-2">
               <i className="bi bi-exclamation-triangle-fill fs-5"></i>
@@ -120,6 +155,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
           <form onSubmit={handleLoginSubmit}>
 
+            {/* EMAIL */}
             <div className="form-floating mb-3">
               <input
                 type="email"
@@ -137,6 +173,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </label>
             </div>
 
+            {/* PASSWORD */}
             <div className="form-floating mb-3 position-relative">
               <input
                 type={showPassword ? 'text' : 'password'}
@@ -159,11 +196,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 className="btn btn-link text-secondary position-absolute top-50 end-0 translate-middle-y me-2 p-1 text-decoration-none z-3"
                 title={showPassword ? 'Hide Password' : 'Show Password'}
               >
-                <i className={`bi ${showPassword ? 'bi-eye-slash-fill' : 'bi-eye-fill'} fs-5`}></i>
+                <i
+                  className={`bi ${
+                    showPassword
+                      ? 'bi-eye-slash-fill'
+                      : 'bi-eye-fill'
+                  } fs-5`}
+                ></i>
               </button>
             </div>
 
+            {/* REMEMBER ME AND FORGOT PASSWORD */}
             <div className="d-flex align-items-center justify-content-between mb-4 small">
+
               <div className="form-check">
                 <input
                   className="form-check-input"
@@ -183,13 +228,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
               <button
                 type="button"
-                onClick={() => setShowForgotModal(true)}
+                onClick={() => {
+                  setShowForgotModal(true);
+                  setForgotSubmitted(false);
+                }}
                 className="btn btn-link text-primary p-0 text-decoration-none fw-semibold small"
               >
                 Forgot Password?
               </button>
             </div>
 
+            {/* LOGIN BUTTON */}
             <button
               type="submit"
               disabled={isLoading}
@@ -210,6 +259,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
           </form>
 
+          {/* REGISTER LINK */}
           <div className="text-center text-secondary small">
             <span>Don't have an account yet? </span>
 
@@ -224,6 +274,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </div>
       </div>
 
+      {/* FORGOT PASSWORD MODAL */}
       {showForgotModal && (
         <div
           className="modal show d-block"
@@ -246,16 +297,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
 
               <div className="modal-body py-3">
+
                 <p className="text-secondary small mb-3">
                   Enter your university email address below to receive password reset instructions.
                 </p>
 
                 {forgotSubmitted ? (
-                  <div className="alert alert-success rounded-3 p-3 small">
+                  <div className="alert alert-info rounded-3 p-3 small">
                     Password reset functionality is not available yet.
                   </div>
                 ) : (
                   <form onSubmit={handleForgotSubmit}>
+
                     <div className="form-floating mb-3">
                       <input
                         type="email"
@@ -273,6 +326,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     </div>
 
                     <div className="d-flex justify-content-end gap-2 mt-4">
+
                       <button
                         type="button"
                         className="btn btn-light rounded-pill px-4"
@@ -287,11 +341,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       >
                         Send Link
                       </button>
+
                     </div>
                   </form>
                 )}
-              </div>
 
+              </div>
             </div>
           </div>
         </div>
@@ -300,4 +355,3 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     </div>
   );
 };
-

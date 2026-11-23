@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 // ======================================
 // STUDENT REGISTRATION
 // ======================================
+
 export const register = async (req, res) => {
   try {
     const {
@@ -16,68 +17,63 @@ export const register = async (req, res) => {
       department
     } = req.body;
 
-    // Validate required fields
-    if (!full_name || !email || !password || !student_id || !department) {
+    if (
+      !full_name ||
+      !email ||
+      !password ||
+      !student_id ||
+      !department
+    ) {
       return res.status(400).json({
-        message: "Please fill in all required fields."
+        message: "All fields are required."
       });
     }
 
-    // Validate email
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({
-        message: "Please enter a valid email address."
-      });
-    }
-
-    // Validate password
     if (password.length < 8) {
       return res.status(400).json({
-        message: "Password must be at least 8 characters long."
+        message: "Password must be at least 8 characters."
       });
     }
 
-    // Check existing email or student ID
-    const [existingUser] = await db.execute(
+    const [existingUsers] = await db.execute(
       "SELECT user_id FROM users WHERE email = ? OR student_id = ?",
       [email, student_id]
     );
 
-    if (existingUser.length > 0) {
+    if (existingUsers.length > 0) {
       return res.status(409).json({
-        message: "Email or Student ID already exists."
+        message: "Email or student ID already registered."
       });
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Insert student into database
+    // New registrations are students.
+    const role = "Student";
+
     const [result] = await db.execute(
       `INSERT INTO users
-      (full_name, email, password, role, student_id, department)
-      VALUES (?, ?, ?, ?, ?, ?)`,
+       (full_name, email, password, student_id, department, role)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       [
         full_name,
         email,
         hashedPassword,
-        "student",
         student_id,
-        department
+        department,
+        role
       ]
     );
 
     return res.status(201).json({
-      message: "Student registered successfully!",
+      message: "Registration successful.",
       user: {
         user_id: result.insertId,
         full_name,
         email,
         student_id,
         department,
-        role: "student"
+        role
       }
     });
 
@@ -92,8 +88,9 @@ export const register = async (req, res) => {
 
 
 // ======================================
-// STUDENT LOGIN
+// USER LOGIN
 // ======================================
+
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -104,9 +101,17 @@ export const login = async (req, res) => {
       });
     }
 
-    // Find user
     const [users] = await db.execute(
-      "SELECT * FROM users WHERE email = ?",
+      `SELECT
+        user_id,
+        full_name,
+        email,
+        password,
+        student_id,
+        department,
+        role
+       FROM users
+       WHERE email = ?`,
       [email]
     );
 
@@ -118,19 +123,21 @@ export const login = async (req, res) => {
 
     const user = users[0];
 
-    // Compare password
-    const isPasswordValid = await bcrypt.compare(
+    const passwordMatch = await bcrypt.compare(
       password,
       user.password
     );
 
-    if (!isPasswordValid) {
+    if (!passwordMatch) {
       return res.status(401).json({
         message: "Invalid email or password."
       });
     }
 
-    // Generate JWT token
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured.");
+    }
+
     const token = jwt.sign(
       {
         user_id: user.user_id,
@@ -143,7 +150,7 @@ export const login = async (req, res) => {
     );
 
     return res.status(200).json({
-      message: "Login successful!",
+      message: "Login successful.",
       token,
       user: {
         user_id: user.user_id,
@@ -164,3 +171,42 @@ export const login = async (req, res) => {
   }
 };
 
+
+// ======================================
+// GET CURRENT LOGGED-IN USER
+// ======================================
+
+export const getMe = async (req, res) => {
+  try {
+    const [users] = await db.execute(
+      `SELECT
+        user_id,
+        full_name,
+        email,
+        student_id,
+        department,
+        role
+       FROM users
+       WHERE user_id = ?`,
+      [req.user.user_id]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({
+        message: "User not found."
+      });
+    }
+
+    return res.status(200).json({
+      message: "User retrieved successfully.",
+      user: users[0]
+    });
+
+  } catch (error) {
+    console.error("Get current user error:", error);
+
+    return res.status(500).json({
+      message: "Server error retrieving user."
+    });
+  }
+};

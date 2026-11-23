@@ -1,34 +1,24 @@
-export type PageView = 
-  | 'landing' 
+
+export type PageView =
+  | 'landing'
   | 'home'
-  | 'login' 
-  | 'register' 
+  | 'login'
+  | 'register'
   | 'dashboard'
+  | 'courses'
   | 'routine'
   | 'assignments'
   | 'attendance'
   | 'cgpa'
   | 'notes'
+  | 'feedback'
+  | 'lost-and-found'
+  | 'announcements'
   | 'profile'
   | 'about'
   | 'contact';
 
-export interface NoteItem {
-  id: string;
-  title: string;
-  courseCode: string;
-  content: string;
-  date: string;
-  category: 'Lecture Note' | 'Exam Prep' | 'Project' | 'General';
-}
-
-export interface AttendanceRecord {
-  id: string;
-  courseCode: string;
-  courseTitle: string;
-  totalClasses: number;
-  attendedClasses: number;
-}
+export type UserRole = 'Student' | 'Teacher' | 'Admin';
 
 export interface UserProfile {
   name: string;
@@ -39,6 +29,7 @@ export interface UserProfile {
   gpa: number;
   avatarUrl: string;
   creditsEarned: number;
+  role?: UserRole;
 }
 
 export interface Course {
@@ -59,10 +50,10 @@ export interface ScheduleItem {
   courseCode: string;
   title: string;
   time: string;
-  day: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri';
+  day: string;
   room: string;
   instructor: string;
-  type: 'Lecture' | 'Lab' | 'Seminar';
+  type: string;
 }
 
 export interface Assignment {
@@ -71,17 +62,20 @@ export interface Assignment {
   courseCode: string;
   dueDate: string;
   dueTime: string;
-  status: 'Pending' | 'In Progress' | 'Completed';
+  status: 'In Progress' | 'Pending' | 'Completed';
   priority: 'High' | 'Medium' | 'Low';
 }
 
 export interface Announcement {
-  id: string;
+  id: string | number;
   title: string;
-  category: 'Academic' | 'Event' | 'Campus Life' | 'Urgent';
-  date: string;
+  category: string;
   summary: string;
   author: string;
+  date?: string;
+  createdAt?: string;
+  userId?: number;
+  isOwner?: boolean | number;
 }
 
 export interface Testimonial {
@@ -99,9 +93,9 @@ export interface Feature {
   icon: string;
   title: string;
   description: string;
+  badge: string;
   targetView: PageView;
-  badge?: string;
-  buttonText?: string;
+  buttonText: string;
 }
 
 export interface StatItem {
@@ -112,4 +106,21 @@ export interface StatItem {
   suffix: string;
   label: string;
   description: string;
+}
+
+export interface NoteItem {
+  id: string;
+  title: string;
+  courseCode: string;
+  content: string;
+  date: string;
+  category: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  courseCode: string;
+  courseTitle: string;
+  totalClasses: number;
+  attendedClasses: number;
 }
