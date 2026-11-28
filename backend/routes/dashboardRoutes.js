@@ -1,4 +1,3 @@
-
 import express from "express";
 import db from "../config/db.js";
 import { verifyToken } from "../middleware/authMiddleware.js";

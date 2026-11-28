@@ -11,6 +11,12 @@ interface NavbarProps {
   onLogout: () => void;
 }
 
+interface NavItem {
+  view: PageView;
+  label: string;
+  icon: string;
+}
+
 export const Navbar: React.FC<NavbarProps> = ({
   currentView,
   setCurrentView,
@@ -20,6 +26,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const role = String(user?.role || 'Student').trim().toLowerCase();
+
+  const displayName = user?.name || user?.full_name || 'User';
+  const firstName = displayName.split(' ')[0];
 
   const handleNavClick = (view: PageView) => {
     setCurrentView(view);
@@ -37,6 +48,58 @@ export const Navbar: React.FC<NavbarProps> = ({
         ? 'active fw-bold text-primary bg-primary-subtle'
         : 'text-body-secondary'
     }`;
+
+  // STUDENT NAVIGATION
+  const studentLinks: NavItem[] = [
+    { view: 'routine', label: 'Routine', icon: 'bi-calendar-week' },
+    { view: 'assignments', label: 'Assignments', icon: 'bi-journal-check' },
+    { view: 'attendance', label: 'Attendance', icon: 'bi-clipboard-check' },
+    { view: 'cgpa', label: 'CGPA', icon: 'bi-calculator' },
+    { view: 'notes', label: 'Notes', icon: 'bi-journal-text' },
+    { view: 'materials', label: 'Study Materials', icon: 'bi-file-earmark-pdf' },
+    { view: 'announcements', label: 'Announcements', icon: 'bi-megaphone' },
+    { view: 'events', label: 'Campus Events', icon: 'bi-calendar-event' },
+    { view: 'feedback', label: 'Feedback', icon: 'bi-chat-square-text' },
+    { view: 'lost-and-found', label: 'Lost & Found', icon: 'bi-search' },
+  ];
+
+  // TEACHER NAVIGATION
+  const teacherLinks: NavItem[] = [
+    { view: 'courses', label: 'Courses', icon: 'bi-book' },
+    { view: 'routine', label: 'Routine', icon: 'bi-calendar-week' },
+    { view: 'assignments', label: 'Assignments', icon: 'bi-journal-check' },
+    { view: 'attendance', label: 'Attendance', icon: 'bi-clipboard-check' },
+    { view: 'materials', label: 'Study Materials', icon: 'bi-file-earmark-pdf' },
+    { view: 'announcements', label: 'Announcements', icon: 'bi-megaphone' },
+    { view: 'events', label: 'Campus Events', icon: 'bi-calendar-event' },
+    { view: 'feedback', label: 'Feedback', icon: 'bi-chat-square-text' },
+  ];
+
+  // ADMIN NAVIGATION
+  const adminLinks: NavItem[] = [
+    { view: 'courses', label: 'Courses', icon: 'bi-book' },
+    { view: 'assignments', label: 'Assignments', icon: 'bi-journal-check' },
+    { view: 'attendance', label: 'Attendance', icon: 'bi-clipboard-check' },
+    { view: 'materials', label: 'Study Materials', icon: 'bi-file-earmark-pdf' },
+    { view: 'announcements', label: 'Announcements', icon: 'bi-megaphone' },
+    { view: 'events', label: 'Campus Events', icon: 'bi-calendar-event' },
+    { view: 'feedback', label: 'Feedback', icon: 'bi-chat-square-text' },
+    { view: 'lost-and-found', label: 'Lost & Found', icon: 'bi-search' },
+  ];
+
+  const navItems =
+    role === 'teacher'
+      ? teacherLinks
+      : role === 'admin'
+        ? adminLinks
+        : studentLinks;
+
+  const portalLabel =
+    role === 'teacher'
+      ? 'TEACHER PORTAL'
+      : role === 'admin'
+        ? 'ADMIN PORTAL'
+        : 'STUDENT PORTAL';
 
   return (
     <nav className="navbar navbar-expand-lg sticky-top glass-nav py-2 px-3 px-md-4">
@@ -66,7 +129,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 letterSpacing: '0.05em',
               }}
             >
-              STUDENT PORTAL
+              {user ? portalLabel : 'CAMPUS PORTAL'}
             </span>
           </div>
         </button>
@@ -104,19 +167,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                 data-bs-toggle="dropdown"
                 aria-expanded="false"
               >
-                <img
-                  src={user.avatarUrl}
-                  alt={user.name}
-                  className="rounded-circle"
-                  style={{
-                    width: '28px',
-                    height: '28px',
-                    objectFit: 'cover',
-                  }}
-                />
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={displayName}
+                    className="rounded-circle"
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      objectFit: 'cover',
+                    }}
+                  />
+                ) : (
+                  <div
+                    className="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center"
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                    }}
+                  >
+                    <i className="bi bi-person-fill"></i>
+                  </div>
+                )}
 
                 <span className="fw-semibold d-none d-sm-inline small text-body">
-                  {user.name.split(' ')[0]}
+                  {firstName}
                 </span>
 
                 <i className="bi bi-chevron-down small text-muted"></i>
@@ -124,14 +199,17 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               <ul className="dropdown-menu dropdown-menu-end glass-modal shadow-lg border-0 rounded-4 p-2 mt-2">
                 <li className="px-3 py-2 border-bottom border-subtle">
-                  <div className="fw-bold small">{user.name}</div>
+                  <div className="fw-bold small">{displayName}</div>
 
-                  <div className="text-muted xsmall" style={{ fontSize: '0.75rem' }}>
+                  <div
+                    className="text-muted xsmall"
+                    style={{ fontSize: '0.75rem' }}
+                  >
                     {user.email}
                   </div>
 
                   <span className="badge bg-primary-subtle text-primary mt-1 rounded-pill">
-                    {user.role || 'Student'}
+                    {role.charAt(0).toUpperCase() + role.slice(1)}
                   </span>
                 </li>
 
@@ -145,15 +223,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </button>
                 </li>
 
-                <li>
-                  <button
-                    className="dropdown-item rounded-3 d-flex align-items-center gap-2 py-2"
-                    onClick={() => handleNavClick('profile')}
-                  >
-                    <i className="bi bi-person-badge text-primary"></i>
-                    Student Profile
-                  </button>
-                </li>
+                {role === 'student' && (
+                  <li>
+                    <button
+                      className="dropdown-item rounded-3 d-flex align-items-center gap-2 py-2"
+                      onClick={() => handleNavClick('profile')}
+                    >
+                      <i className="bi bi-person-badge text-primary"></i>
+                      Student Profile
+                    </button>
+                  </li>
+                )}
 
                 <li>
                   <button
@@ -171,19 +251,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onClick={() => handleNavClick('feedback')}
                   >
                     <i className="bi bi-chat-square-text text-primary"></i>
-                    Student Feedback
+                    Feedback
                   </button>
                 </li>
 
-                <li>
-                  <button
-                    className="dropdown-item rounded-3 d-flex align-items-center gap-2 py-2"
-                    onClick={() => handleNavClick('lost-and-found')}
-                  >
-                    <i className="bi bi-search text-primary"></i>
-                    Lost & Found
-                  </button>
-                </li>
+                {role !== 'teacher' && (
+                  <li>
+                    <button
+                      className="dropdown-item rounded-3 d-flex align-items-center gap-2 py-2"
+                      onClick={() => handleNavClick('lost-and-found')}
+                    >
+                      <i className="bi bi-search text-primary"></i>
+                      Lost & Found
+                    </button>
+                  </li>
+                )}
 
                 <li>
                   <button
@@ -241,6 +323,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <ul className="navbar-nav mx-auto align-items-lg-center gap-1 gap-lg-1 fw-medium small">
 
+            {/* HOME */}
             <li className="nav-item">
               <button
                 onClick={() => handleNavClick('landing')}
@@ -255,79 +338,50 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             </li>
 
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('dashboard')} className={navClass('dashboard')}>
-                <i className="bi bi-speedometer2 me-1"></i>
-                Dashboard
-              </button>
-            </li>
+            {/* DASHBOARD */}
+            {user && (
+              <li className="nav-item">
+                <button
+                  onClick={() => handleNavClick('dashboard')}
+                  className={navClass('dashboard')}
+                >
+                  <i className="bi bi-speedometer2 me-1"></i>
+                  Dashboard
+                </button>
+              </li>
+            )}
 
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('routine')} className={navClass('routine')}>
-                <i className="bi bi-calendar-week me-1"></i>
-                Routine
-              </button>
-            </li>
+            {/* ROLE-SPECIFIC NAVIGATION */}
+            {user &&
+              navItems.map((item) => (
+                <li className="nav-item" key={item.view}>
+                  <button
+                    onClick={() => handleNavClick(item.view)}
+                    className={navClass(item.view)}
+                  >
+                    <i className={`bi ${item.icon} me-1`}></i>
+                    {item.label}
+                  </button>
+                </li>
+              ))}
 
+            {/* ABOUT */}
             <li className="nav-item">
-              <button onClick={() => handleNavClick('assignments')} className={navClass('assignments')}>
-                <i className="bi bi-journal-check me-1"></i>
-                Assignments
-              </button>
-            </li>
-
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('attendance')} className={navClass('attendance')}>
-                <i className="bi bi-clipboard-check me-1"></i>
-                Attendance
-              </button>
-            </li>
-
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('cgpa')} className={navClass('cgpa')}>
-                <i className="bi bi-calculator me-1"></i>
-                CGPA
-              </button>
-            </li>
-
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('notes')} className={navClass('notes')}>
-                <i className="bi bi-journal-text me-1"></i>
-                Notes
-              </button>
-            </li>
-
-            {/* ANNOUNCEMENTS */}
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('announcements')} className={navClass('announcements')}>
-                <i className="bi bi-megaphone me-1"></i>
-                Announcements
-              </button>
-            </li>
-
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('feedback')} className={navClass('feedback')}>
-                <i className="bi bi-chat-square-text me-1"></i>
-                Feedback
-              </button>
-            </li>
-
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('lost-and-found')} className={navClass('lost-and-found')}>
-                <i className="bi bi-search me-1"></i>
-                Lost & Found
-              </button>
-            </li>
-
-            <li className="nav-item">
-              <button onClick={() => handleNavClick('about')} className={navClass('about')}>
+              <button
+                onClick={() => handleNavClick('about')}
+                className={navClass('about')}
+              >
                 <i className="bi bi-info-circle me-1"></i>
                 About
               </button>
             </li>
 
+            {/* CONTACT */}
             <li className="nav-item">
-              <button onClick={() => handleNavClick('contact')} className={navClass('contact')}>
+              <button
+                onClick={() => handleNavClick('contact')}
+                className={navClass('contact')}
+              >
                 <i className="bi bi-envelope me-1"></i>
                 Contact
               </button>

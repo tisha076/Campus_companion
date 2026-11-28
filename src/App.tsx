@@ -20,12 +20,14 @@ import { AssignmentsPage } from './components/AssignmentsPage';
 import { AttendancePage } from './components/AttendancePage';
 import { CgpaPage } from './components/CgpaPage';
 import { NotesPage } from './components/NotesPage';
+import MaterialsPage from './components/MaterialsPage';
 import { FeedbackPage } from './components/FeedbackPage';
 import { LostAndFoundPage } from './components/LostAndFoundPage';
 import { ProfilePage } from './components/ProfilePage';
 import { AboutPage } from './components/AboutPage';
 import { ContactPage } from './components/ContactPage';
 import AnnouncementsPage from './components/AnnouncementsPage';
+import EventsPage from './components/EventsPage';
 
 const Routine = RoutinePage as React.ComponentType<any>;
 const Assignments = AssignmentsPage as React.ComponentType<any>;
@@ -77,6 +79,7 @@ const App: React.FC = () => {
           const restoredUser: UserProfile = {
             ...initialUserProfile,
             name: account.full_name,
+            full_name: account.full_name,
             email: account.email || '',
             studentId: String(account.student_id || ''),
             major: account.department || '',
@@ -176,7 +179,7 @@ const App: React.FC = () => {
         )}
 
         {currentView === 'attendance' && user && (
-          <AttendancePage />
+          <AttendancePage user={user} />
         )}
 
         {currentView === 'cgpa' && user && (
@@ -185,6 +188,10 @@ const App: React.FC = () => {
 
         {currentView === 'notes' && user && (
           <Notes user={user} onNavigate={handleNavigate} />
+        )}
+
+        {currentView === 'materials' && user && (
+          <MaterialsPage />
         )}
 
         {currentView === 'feedback' && user && (
@@ -197,6 +204,10 @@ const App: React.FC = () => {
 
         {currentView === 'announcements' && user && (
           <AnnouncementsPage user={user} />
+        )}
+
+        {currentView === 'events' && user && (
+          <EventsPage user={user} />
         )}
 
         {currentView === 'profile' && user && (

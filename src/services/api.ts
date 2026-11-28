@@ -5,43 +5,67 @@ const API = axios.create({
   baseURL: "http://localhost:5000/api",
 });
 
-// ======================================
-// SHARED AUTH HEADERS
-// ======================================
-
 const authHeaders = (token: string) => ({
   headers: {
     Authorization: `Bearer ${token}`,
   },
 });
 
+const getToken = () =>
+  localStorage.getItem("token") ||
+  sessionStorage.getItem("token") ||
+  "";
+
 // ======================================
-// STUDENT REGISTRATION
+// AUTHENTICATION
 // ======================================
 
-export const registerUser = async (
-  full_name: string,
-  email: string,
-  password: string,
-  student_id: string,
-  department: string
-) => {
+export interface RegisterUserData {
+  full_name: string;
+  email: string;
+  password: string;
+  role: "Student" | "Teacher";
+  student_id?: string;
+  department?: string;
+  invitation_code?: string;
+}
+
+export const registerUser = async (data: RegisterUserData) => {
   const response = await API.post("/auth/register", {
-    full_name,
-    email,
-    password,
-    student_id,
-    department,
+    full_name: data.full_name,
+    email: data.email,
+    password: data.password,
+    role: data.role,
+    student_id: data.student_id || null,
+    department: data.department || null,
+    invitation_code: data.invitation_code || null,
   });
 
   return response.data;
 };
 
-// ======================================
-// STUDENT LOGIN
-// ======================================
+export const createAdminUser = async (
+  data: {
+    full_name: string;
+    email: string;
+    password: string;
+    department?: string;
+  },
+  token: string
+) => {
+  const response = await API.post(
+    "/auth/admin/create",
+    data,
+    authHeaders(token)
+  );
 
-export const loginUser = async (email: string, password: string) => {
+  return response.data;
+};
+
+export const loginUser = async (
+  email: string,
+  password: string
+) => {
   const response = await API.post("/auth/login", {
     email,
     password,
@@ -49,10 +73,6 @@ export const loginUser = async (email: string, password: string) => {
 
   return response.data;
 };
-
-// ======================================
-// GET CURRENT USER
-// ======================================
 
 export const getCurrentUser = async (token: string) => {
   const response = await API.get("/auth/me", authHeaders(token));
@@ -68,17 +88,13 @@ export const getDashboardData = async (token: string) => {
   return response.data;
 };
 
-// ======================================
-// DASHBOARD ASSIGNMENT STATUS
-// ======================================
-
 export const updateAssignmentStatus = async (
-  assignmentId: string | number,
-  status: "Pending" | "Completed",
+  assignmentId: number | string,
+  status: string,
   token: string
 ) => {
   const response = await API.patch(
-    `/dashboard/assignments/${assignmentId}/status`,
+    `/assignments/${assignmentId}/status`,
     { status },
     authHeaders(token)
   );
@@ -96,14 +112,12 @@ export interface PersonalAssignment {
   courseCode: string;
   dueDate: string;
   dueTime: string;
-  status: "Pending" | "In Progress" | "Completed";
   priority: "High" | "Medium" | "Low";
+  status: "Pending" | "In Progress" | "Completed";
 }
 
-const assignmentHeaders = (token: string) => authHeaders(token);
-
 export const getPersonalAssignments = async (token: string) => {
-  const response = await API.get("/assignments", assignmentHeaders(token));
+  const response = await API.get("/assignments", authHeaders(token));
   return response.data;
 };
 
@@ -120,40 +134,40 @@ export const createPersonalAssignment = async (
   const response = await API.post(
     "/assignments",
     assignment,
-    assignmentHeaders(token)
+    authHeaders(token)
   );
 
   return response.data;
 };
 
 export const updatePersonalAssignmentStatus = async (
-  assignmentId: string | number,
+  id: string | number,
   status: "Pending" | "In Progress" | "Completed",
   token: string
 ) => {
   const response = await API.patch(
-    `/assignments/${assignmentId}/status`,
+    `/assignments/${id}/status`,
     { status },
-    assignmentHeaders(token)
+    authHeaders(token)
   );
 
   return response.data;
 };
 
 export const deletePersonalAssignment = async (
-  assignmentId: string | number,
+  id: string | number,
   token: string
 ) => {
   const response = await API.delete(
-    `/assignments/${assignmentId}`,
-    assignmentHeaders(token)
+    `/assignments/${id}`,
+    authHeaders(token)
   );
 
   return response.data;
 };
 
 // ======================================
-// ATTENDANCE
+// STUDENT ATTENDANCE
 // ======================================
 
 export const getAttendanceData = async (token: string) => {
@@ -162,99 +176,71 @@ export const getAttendanceData = async (token: string) => {
 };
 
 // ======================================
-// STUDY NOTES
+// TEACHER ATTENDANCE
 // ======================================
 
-export const getStudyNotes = async (token: string) => {
-  const response = await API.get("/notes", authHeaders(token));
-  return response.data;
-};
-
-export const createStudyNote = async (
-  note: {
-    title: string;
-    courseCode: string;
-    category: "Lecture Note" | "Exam Prep" | "Project" | "General";
-    content: string;
-  },
-  token: string
-) => {
-  const response = await API.post("/notes", note, authHeaders(token));
-  return response.data;
-};
-
-export const deleteStudyNote = async (
-  noteId: string | number,
-  token: string
-) => {
-  const response = await API.delete(`/notes/${noteId}`, authHeaders(token));
-  return response.data;
-};
-
-// ======================================
-// STUDY MATERIALS - PDF
-// ======================================
-
-export const getStudyMaterials = async (token: string) => {
-  const response = await API.get("/materials", authHeaders(token));
-  return response.data;
-};
-
-export const uploadStudyMaterial = async (
-  title: string,
-  courseCode: string,
-  file: File,
-  token: string
-) => {
-  const formData = new FormData();
-
-  formData.append("title", title);
-  formData.append("courseCode", courseCode);
-  formData.append("pdf", file);
-
-  const response = await API.post("/materials", formData, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  return response.data;
-};
-
-export const downloadStudyMaterial = async (
-  materialId: string | number,
-  fileName: string,
-  token: string
-) => {
+export const getTeacherCourses = async (token: string) => {
   const response = await API.get(
-    `/materials/${materialId}/download`,
-    {
-      ...authHeaders(token),
-      responseType: "blob",
-    }
+    "/attendance/teacher/courses",
+    authHeaders(token)
   );
 
-  const url = window.URL.createObjectURL(response.data);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = fileName;
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  window.setTimeout(() => {
-    window.URL.revokeObjectURL(url);
-  }, 1000);
+  return response.data;
 };
 
-export const deleteStudyMaterial = async (
-  materialId: string | number,
+export const getCourseStudents = async (
+  token: string,
+  courseId: number | string
+) => {
+  const response = await API.get(
+    `/attendance/teacher/courses/${courseId}/students`,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const markCourseAttendance = async (
+  courseId: number | string,
+  classDate: string,
+  records: {
+    user_id: number;
+    status: "Present" | "Absent";
+  }[],
   token: string
 ) => {
-  const response = await API.delete(
-    `/materials/${materialId}`,
+  const response = await API.post(
+    "/attendance/teacher/mark",
+    {
+      course_id: courseId,
+      class_date: classDate,
+      records,
+    },
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const getCourseAttendanceHistory = async (
+  token: string,
+  courseId: number | string
+) => {
+  const response = await API.get(
+    `/attendance/teacher/courses/${courseId}/history`,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+// ======================================
+// ADMIN ATTENDANCE
+// ======================================
+
+export const getAdminAttendanceData = async (token: string) => {
+  const response = await API.get(
+    "/attendance/admin/all",
     authHeaders(token)
   );
 
@@ -288,11 +274,166 @@ export const saveCgpaResults = async (
 };
 
 export const deleteCgpaResults = async (
-  semesterId: number,
+  semesterId: number | string,
   token: string
 ) => {
   const response = await API.delete(
     `/cgpa/${semesterId}`,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+// ======================================
+// STUDY NOTES
+// ======================================
+
+export const getStudyNotes = async (token: string) => {
+  const response = await API.get("/notes", authHeaders(token));
+  return response.data;
+};
+
+export const createStudyNote = async (
+  note: {
+    title: string;
+    courseCode: string;
+    category: "Lecture Note" | "Exam Prep" | "Project" | "General";
+    content: string;
+  },
+  token: string
+) => {
+  const response = await API.post(
+    "/notes",
+    note,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const deleteStudyNote = async (
+  noteId: number | string,
+  token: string
+) => {
+  const response = await API.delete(
+    `/notes/${noteId}`,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+// ======================================
+// ANNOUNCEMENTS
+// ======================================
+
+export const getAnnouncements = async (token: string) => {
+  const response = await API.get(
+    "/announcements",
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const createAnnouncement = async (...args: any[]) => {
+  const token = args[args.length - 1] || getToken();
+  const data = args[0];
+
+  const response = await API.post(
+    "/announcements",
+    data,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const updateAnnouncement = async (...args: any[]) => {
+  const token = args[args.length - 1] || getToken();
+  const id = args[0];
+  const data = args[1];
+
+  const response = await API.put(
+    `/announcements/${id}`,
+    data,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const deleteAnnouncement = async (...args: any[]) => {
+  const token = args[args.length - 1] || getToken();
+  const id = args[0];
+
+  const response = await API.delete(
+    `/announcements/${id}`,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+// ======================================
+// CAMPUS EVENTS
+// ======================================
+
+export interface CampusEvent {
+  id?: number | string;
+  event_id?: number | string;
+  title: string;
+  description: string;
+  event_date: string;
+  location: string;
+  organizer: string;
+  [key: string]: any;
+}
+
+export type CreateCampusEvent = Omit<
+  CampusEvent,
+  "id" | "event_id"
+>;
+
+export const getCampusEvents = async (token: string) => {
+  const response = await API.get("/events", authHeaders(token));
+  return response.data;
+};
+
+export const createCampusEvent = async (
+  event: CreateCampusEvent,
+  token: string
+) => {
+  const response = await API.post(
+    "/events",
+    event,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const updateCampusEvent = async (...args: any[]) => {
+  const token = args[args.length - 1] || getToken();
+  const id = args[0];
+  const data = args[1];
+
+  const response = await API.put(
+    `/events/${id}`,
+    data,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const deleteCampusEvent = async (...args: any[]) => {
+  const token = args[args.length - 1] || getToken();
+  const id = args[0];
+
+  const response = await API.delete(
+    `/events/${id}`,
     authHeaders(token)
   );
 
@@ -311,11 +452,12 @@ export type FeedbackCategory =
   | "Other";
 
 export interface StudentFeedback {
-  id: number;
+  id?: number | string;
+  feedback_id?: number | string;
   category: FeedbackCategory;
   rating: number;
   message: string;
-  createdAt: string;
+  [key: string]: any;
 }
 
 export const getStudentFeedback = async (token: string) => {
@@ -323,29 +465,25 @@ export const getStudentFeedback = async (token: string) => {
   return response.data;
 };
 
-export const submitStudentFeedback = async (
-  feedback: {
-    category: FeedbackCategory;
-    rating: number;
-    message: string;
-  },
-  token: string
-) => {
+export const submitStudentFeedback = async (...args: any[]) => {
+  const token = args[args.length - 1] || getToken();
+  const data = args[0];
+
   const response = await API.post(
     "/feedback",
-    feedback,
+    data,
     authHeaders(token)
   );
 
   return response.data;
 };
 
-export const deleteStudentFeedback = async (
-  feedbackId: number | string,
-  token: string
-) => {
+export const deleteStudentFeedback = async (...args: any[]) => {
+  const token = args[args.length - 1] || getToken();
+  const id = args[0];
+
   const response = await API.delete(
-    `/feedback/${feedbackId}`,
+    `/feedback/${id}`,
     authHeaders(token)
   );
 
@@ -357,21 +495,8 @@ export const deleteStudentFeedback = async (
 // ======================================
 
 export type LostAndFoundType = "Lost" | "Found";
-export type LostAndFoundStatus = "Active" | "Resolved";
 
-export interface LostAndFoundItem {
-  id: number;
-  userId: number;
-  itemType: LostAndFoundType;
-  itemName: string;
-  description: string;
-  location: string;
-  itemDate: string;
-  contactInfo: string;
-  status: LostAndFoundStatus;
-  createdAt: string;
-  isOwner: number | boolean;
-}
+export type LostAndFoundStatus = "Active" | "Resolved";
 
 export interface CreateLostAndFoundItem {
   itemType: LostAndFoundType;
@@ -382,13 +507,23 @@ export interface CreateLostAndFoundItem {
   contactInfo: string;
 }
 
+export interface LostAndFoundItem extends CreateLostAndFoundItem {
+  id: number | string;
+  userId?: number;
+  isOwner?: boolean;
+  status: LostAndFoundStatus;
+  createdAt?: string;
+}
+
+export interface LostAndFoundFilters {
+  type?: LostAndFoundType;
+  status?: LostAndFoundStatus;
+  search?: string;
+}
+
 export const getLostAndFoundItems = async (
   token: string,
-  filters?: {
-    type?: LostAndFoundType;
-    status?: LostAndFoundStatus;
-    search?: string;
-  }
+  filters: LostAndFoundFilters = {}
 ) => {
   const response = await API.get("/lost-and-found", {
     ...authHeaders(token),
@@ -412,12 +547,12 @@ export const createLostAndFoundItem = async (
 };
 
 export const updateLostAndFoundStatus = async (
-  itemId: number | string,
+  id: number | string,
   status: LostAndFoundStatus,
   token: string
 ) => {
   const response = await API.patch(
-    `/lost-and-found/${itemId}/status`,
+    `/lost-and-found/${id}/status`,
     { status },
     authHeaders(token)
   );
@@ -426,11 +561,11 @@ export const updateLostAndFoundStatus = async (
 };
 
 export const deleteLostAndFoundItem = async (
-  itemId: number | string,
+  id: number | string,
   token: string
 ) => {
   const response = await API.delete(
-    `/lost-and-found/${itemId}`,
+    `/lost-and-found/${id}`,
     authHeaders(token)
   );
 
@@ -438,78 +573,52 @@ export const deleteLostAndFoundItem = async (
 };
 
 // ======================================
-// ANNOUNCEMENTS
+// STUDY MATERIALS
 // ======================================
 
-export type UserRole = "Student" | "Teacher" | "Admin";
-
-export interface Announcement {
-  id: number;
-  title: string;
-  summary: string;
-  category: string;
-  author: string;
-  userId: number;
-  createdAt: string;
-  isOwner: number | boolean;
-}
-
-export interface CreateAnnouncement {
-  title: string;
-  summary: string;
-  category: string;
-}
-
-// GET ALL ANNOUNCEMENTS
-
-export const getAnnouncements = async (token: string) => {
+export const getStudyMaterials = async (token: string) => {
   const response = await API.get(
-    "/announcements",
+    "/materials",
     authHeaders(token)
   );
 
   return response.data;
 };
 
-// CREATE ANNOUNCEMENT
-
-export const createAnnouncement = async (
-  announcement: CreateAnnouncement,
+export const uploadStudyMaterial = async (
+  data: FormData,
   token: string
 ) => {
   const response = await API.post(
-    "/announcements",
-    announcement,
+    "/materials",
+    data,
     authHeaders(token)
   );
 
   return response.data;
 };
 
-// UPDATE ANNOUNCEMENT
-
-export const updateAnnouncement = async (
-  announcementId: number | string,
-  announcement: CreateAnnouncement,
+export const downloadStudyMaterial = async (
+  id: number | string,
   token: string
 ) => {
-  const response = await API.put(
-    `/announcements/${announcementId}`,
-    announcement,
-    authHeaders(token)
+  const response = await API.get(
+    `/materials/${id}/download`,
+    {
+      ...authHeaders(token),
+      responseType: "blob",
+    }
   );
 
   return response.data;
 };
 
-// DELETE ANNOUNCEMENT
-
-export const deleteAnnouncement = async (
-  announcementId: number | string,
+export const deleteStudyMaterial = async (
+  id: number | string,
   token: string
 ) => {
   const response = await API.delete(
-    `/announcements/${announcementId}`,
+    `/materials/${id}`,
     authHeaders(token)
   );
 
@@ -517,7 +626,69 @@ export const deleteAnnouncement = async (
 };
 
 // ======================================
-// EXPORT API
+// COURSE ENROLLMENT
+// ======================================
+
+export interface StudentEnrollment {
+  id: number;
+  user_id: number;
+  course_id: number;
+  semester: string;
+  academic_year: string;
+  course_code: string;
+  course_name: string;
+  department: string;
+  credit_hours: number;
+}
+
+export const getMyEnrollments = async (token: string) => {
+  const response = await API.get(
+    "/courses/my-enrollments",
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const enrollInCourse = async (
+  data: {
+    courseId: number | string;
+    semester: string;
+    academicYear: string;
+  },
+  token: string
+) => {
+  const response = await API.post(
+    "/courses/enroll",
+    data,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const dropCourse = async (
+  courseId: number | string,
+  semester: string,
+  academicYear: string,
+  token: string
+) => {
+  const response = await API.delete(
+    `/courses/enroll/${courseId}`,
+    {
+      ...authHeaders(token),
+      data: {
+        semester,
+        academicYear,
+      },
+    }
+  );
+
+  return response.data;
+};
+
+// ======================================
+// DEFAULT EXPORT
 // ======================================
 
 export default API;

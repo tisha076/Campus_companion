@@ -4,21 +4,32 @@ import express from "express";
 import {
   register,
   login,
-  getMe
+  getMe,
+  createAdmin
 } from "../controllers/authController.js";
 
 import {
-  verifyToken
+  verifyToken,
+  authorizeRole
 } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// Public routes
+// Public registration: Student or invited Teacher
 router.post("/register", register);
+
+// Public login
 router.post("/login", login);
 
-// Protected route
+// Protected: current logged-in user
 router.get("/me", verifyToken, getMe);
 
-export default router;
+// Protected: only existing Admins can create Admin accounts
+router.post(
+  "/admin/create",
+  verifyToken,
+  authorizeRole("admin"),
+  createAdmin
+);
 
+export default router;

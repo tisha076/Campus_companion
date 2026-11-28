@@ -7,10 +7,6 @@ import { fileURLToPath } from "url";
 
 import db from "./config/db.js";
 
-// ======================================
-// IMPORT ROUTES
-// ======================================
-
 import authRoutes from "./routes/authRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import attendanceRoutes from "./routes/attendanceRoutes.js";
@@ -22,10 +18,8 @@ import assignmentRoutes from "./routes/assignmentRoutes.js";
 import feedbackRoutes from "./routes/feedbackRoutes.js";
 import lostAndFoundRoutes from "./routes/lostAndFoundRoutes.js";
 import announcementRoutes from "./routes/announcementRoutes.js";
-
-// ======================================
-// ENVIRONMENT CONFIGURATION
-// ======================================
+import eventsRoutes from "./routes/eventsRoutes.js";
+import coursesRoutes from "./routes/coursesRoutes.js";
 
 dotenv.config();
 
@@ -54,20 +48,17 @@ app.use(express.urlencoded({ extended: true }));
 // STATIC FILES
 // ======================================
 
-app.use(
-  "/uploads",
-  express.static(path.join(__dirname, "uploads"))
-);
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // ======================================
-// HEALTH CHECK
+// DATABASE HEALTH CHECK
 // ======================================
 
 app.get("/api/health", async (req, res) => {
   try {
     await db.query("SELECT 1");
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       status: "connected",
       message: "Backend and MySQL are connected!",
@@ -75,7 +66,7 @@ app.get("/api/health", async (req, res) => {
   } catch (error) {
     console.error("Database error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       status: "disconnected",
       message: "Database connection failed.",
@@ -90,6 +81,7 @@ app.get("/api/health", async (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/attendance", attendanceRoutes);
+app.use("/api/courses", coursesRoutes);
 app.use("/api/notes", notesRoutes);
 app.use("/api/materials", materialsRoutes);
 app.use("/api/cgpa", cgpaRoutes);
@@ -97,23 +89,34 @@ app.use("/api/routine", routineRoutes);
 app.use("/api/assignments", assignmentRoutes);
 app.use("/api/feedback", feedbackRoutes);
 app.use("/api/lost-and-found", lostAndFoundRoutes);
-
-// ANNOUNCEMENTS
 app.use("/api/announcements", announcementRoutes);
+app.use("/api/events", eventsRoutes);
 
 // ======================================
-// ROUTE TEST ENDPOINTS
+// TEMPORARY ATTENDANCE ROUTE TEST
+// ======================================
+
+app.get("/test-attendance-teacher", (req, res) => {
+  return res.json({
+    success: true,
+    message: "Teacher attendance route test is working!",
+    endpoint: "/api/attendance/teacher/courses",
+  });
+});
+
+// ======================================
+// OTHER TEST ENDPOINTS
 // ======================================
 
 app.get("/test-routine", (req, res) => {
-  res.status(200).json({
+  return res.json({
     success: true,
     message: "Routine route is working!",
   });
 });
 
 app.get("/test-assignments", (req, res) => {
-  res.status(200).json({
+  return res.json({
     success: true,
     message: "Personal assignments route is registered!",
     endpoint: "/api/assignments",
@@ -121,7 +124,7 @@ app.get("/test-assignments", (req, res) => {
 });
 
 app.get("/test-feedback", (req, res) => {
-  res.status(200).json({
+  return res.json({
     success: true,
     message: "Student feedback route is registered!",
     endpoint: "/api/feedback",
@@ -129,7 +132,7 @@ app.get("/test-feedback", (req, res) => {
 });
 
 app.get("/test-lost-and-found", (req, res) => {
-  res.status(200).json({
+  return res.json({
     success: true,
     message: "Lost and Found route is registered!",
     endpoint: "/api/lost-and-found",
@@ -137,10 +140,26 @@ app.get("/test-lost-and-found", (req, res) => {
 });
 
 app.get("/test-announcements", (req, res) => {
-  res.status(200).json({
+  return res.json({
     success: true,
     message: "Announcements route is registered!",
     endpoint: "/api/announcements",
+  });
+});
+
+app.get("/test-events", (req, res) => {
+  return res.json({
+    success: true,
+    message: "Events route is registered!",
+    endpoint: "/api/events",
+  });
+});
+
+app.get("/test-courses", (req, res) => {
+  return res.json({
+    success: true,
+    message: "Courses route is registered!",
+    endpoint: "/api/courses",
   });
 });
 
@@ -149,7 +168,7 @@ app.get("/test-announcements", (req, res) => {
 // ======================================
 
 app.get("/", (req, res) => {
-  res.status(200).json({
+  return res.json({
     success: true,
     message: "Welcome to Campus Companion API!",
     endpoints: [
@@ -157,6 +176,7 @@ app.get("/", (req, res) => {
       "/api/auth",
       "/api/dashboard",
       "/api/attendance",
+      "/api/courses",
       "/api/notes",
       "/api/materials",
       "/api/cgpa",
@@ -165,6 +185,7 @@ app.get("/", (req, res) => {
       "/api/feedback",
       "/api/lost-and-found",
       "/api/announcements",
+      "/api/events",
     ],
   });
 });
@@ -174,9 +195,9 @@ app.get("/", (req, res) => {
 // ======================================
 
 app.use((req, res) => {
-  res.status(404).json({
+  return res.status(404).json({
     success: false,
-    message: `Route not found: ${req.method} ${req.originalUrl}`,
+    message: "Route not found: " + req.method + " " + req.originalUrl,
   });
 });
 
@@ -187,7 +208,7 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   console.error("Server error:", err);
 
-  res.status(500).json({
+  return res.status(500).json({
     success: false,
     message: err.message || "Internal server error.",
   });
@@ -202,14 +223,16 @@ const server = app.listen(PORT, "0.0.0.0", () => {
   console.log("======================================");
   console.log("     CAMPUS COMPANION BACKEND");
   console.log("======================================");
-  console.log(`Server:        http://localhost:${PORT}`);
-  console.log(`Health:        http://localhost:${PORT}/api/health`);
-  console.log(`Dashboard:     http://localhost:${PORT}/api/dashboard`);
-  console.log(`Routine:       http://localhost:${PORT}/api/routine`);
-  console.log(`Assignments:   http://localhost:${PORT}/api/assignments`);
-  console.log(`Feedback:      http://localhost:${PORT}/api/feedback`);
-  console.log(`Lost & Found:  http://localhost:${PORT}/api/lost-and-found`);
-  console.log(`Announcements: http://localhost:${PORT}/api/announcements`);
+  console.log("Server:        http://localhost:" + PORT);
+  console.log("Health:        http://localhost:" + PORT + "/api/health");
+  console.log("Attendance:    http://localhost:" + PORT + "/api/attendance");
+  console.log("Courses:       http://localhost:" + PORT + "/api/courses");
+  console.log("Routine:       http://localhost:" + PORT + "/api/routine");
+  console.log("Assignments:   http://localhost:" + PORT + "/api/assignments");
+  console.log("Feedback:      http://localhost:" + PORT + "/api/feedback");
+  console.log("Lost & Found:  http://localhost:" + PORT + "/api/lost-and-found");
+  console.log("Announcements: http://localhost:" + PORT + "/api/announcements");
+  console.log("Events:        http://localhost:" + PORT + "/api/events");
   console.log("======================================");
   console.log("Backend started successfully!");
   console.log("");
@@ -217,7 +240,7 @@ const server = app.listen(PORT, "0.0.0.0", () => {
 
 server.on("error", (error) => {
   if (error.code === "EADDRINUSE") {
-    console.error(`Port ${PORT} is already in use.`);
+    console.error("Port " + PORT + " is already in use.");
     console.error("Stop the old backend process before restarting.");
   } else {
     console.error("Server startup error:", error);
