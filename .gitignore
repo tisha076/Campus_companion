@@ -9,3 +9,6 @@ coverage/
 
 backend/uploads/
 backend/createAdmin.js
+backend/certs/
+backend/resetStudentPassword.js
+campus_companion.sql
