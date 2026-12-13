@@ -20,12 +20,15 @@ const categories: FeedbackCategory[] = [
   "Other",
 ];
 
-export const FeedbackPage: React.FC = () => {
-  const [feedback, setFeedback] = useState<StudentFeedback[]>([]);
+type FeedbackRecord = StudentFeedback & {
+  id: number;
+  rating: number;
+};
 
+export const FeedbackPage: React.FC = () => {
+  const [feedback, setFeedback] = useState<FeedbackRecord[]>([]);
   const [category, setCategory] =
     useState<FeedbackCategory>("Course");
-
   const [rating, setRating] = useState(5);
   const [message, setMessage] = useState("");
 
@@ -41,10 +44,6 @@ export const FeedbackPage: React.FC = () => {
     sessionStorage.getItem("token") ||
     "";
 
-  // ======================================
-  // LOAD STUDENT FEEDBACK
-  // ======================================
-
   const loadFeedback = useCallback(async () => {
     if (!token) {
       setError("Please log in to access Student Feedback.");
@@ -59,20 +58,25 @@ export const FeedbackPage: React.FC = () => {
 
       const response = await getStudentFeedback(token);
 
-      const feedbackList = Array.isArray(response.feedback)
+      const feedbackList = Array.isArray(response?.feedback)
         ? response.feedback
         : [];
 
-      setFeedback(
-        feedbackList.map((item: StudentFeedback) => ({
+      const normalizedFeedback: FeedbackRecord[] = feedbackList
+        .map((item: StudentFeedback) => ({
           ...item,
-          id: Number(item.id),
+          id: Number(item.id ?? item.feedback_id),
           rating: Number(item.rating),
         }))
-      );
+        .filter(
+          (item: FeedbackRecord) =>
+            Number.isFinite(item.id) && item.id > 0
+        );
+
+      setFeedback(normalizedFeedback);
     } catch (err: any) {
       setError(
-        err.response?.data?.message ||
+        err?.response?.data?.message ||
           "Unable to load your feedback."
       );
     } finally {
@@ -83,10 +87,6 @@ export const FeedbackPage: React.FC = () => {
   useEffect(() => {
     loadFeedback();
   }, [loadFeedback]);
-
-  // ======================================
-  // SUBMIT FEEDBACK
-  // ======================================
 
   const handleSubmit = async (
     e: React.FormEvent<HTMLFormElement>
@@ -135,7 +135,7 @@ export const FeedbackPage: React.FC = () => {
       await loadFeedback();
     } catch (err: any) {
       setError(
-        err.response?.data?.message ||
+        err?.response?.data?.message ||
           "Failed to submit feedback."
       );
     } finally {
@@ -143,13 +143,14 @@ export const FeedbackPage: React.FC = () => {
     }
   };
 
-  // ======================================
-  // DELETE FEEDBACK
-  // ======================================
-
   const handleDelete = async (id: number) => {
     if (!token) {
       setError("Please log in first.");
+      return;
+    }
+
+    if (!Number.isFinite(id) || id <= 0) {
+      setError("Invalid feedback ID.");
       return;
     }
 
@@ -176,17 +177,13 @@ export const FeedbackPage: React.FC = () => {
       );
     } catch (err: any) {
       setError(
-        err.response?.data?.message ||
+        err?.response?.data?.message ||
           "Failed to delete feedback."
       );
     } finally {
       setDeletingId(null);
     }
   };
-
-  // ======================================
-  // AVERAGE RATING
-  // ======================================
 
   const averageRating =
     feedback.length > 0
@@ -198,15 +195,8 @@ export const FeedbackPage: React.FC = () => {
         ).toFixed(1)
       : "0.0";
 
-  // ======================================
-  // UI
-  // ======================================
-
   return (
     <div className="container-fluid py-4">
-
-      {/* PAGE HEADER */}
-
       <div className="mb-4">
         <h2 className="fw-bold mb-1">
           <i className="bi bi-chat-square-text me-2 text-primary"></i>
@@ -218,12 +208,9 @@ export const FeedbackPage: React.FC = () => {
         </p>
       </div>
 
-      {/* ERROR MESSAGE */}
-
       {error && (
         <div className="alert alert-danger alert-dismissible">
           {error}
-
           <button
             type="button"
             className="btn-close"
@@ -233,12 +220,9 @@ export const FeedbackPage: React.FC = () => {
         </div>
       )}
 
-      {/* SUCCESS MESSAGE */}
-
       {success && (
         <div className="alert alert-success alert-dismissible">
           {success}
-
           <button
             type="button"
             className="btn-close"
@@ -248,30 +232,20 @@ export const FeedbackPage: React.FC = () => {
         </div>
       )}
 
-      {/* STATISTICS */}
-
       <div className="row g-4 mb-4">
-
         <div className="col-md-6">
           <div className="card border-0 shadow-sm h-100">
             <div className="card-body p-4">
-
               <div className="d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted mb-1">
-                    Total Feedback
-                  </p>
-
-                  <h3 className="fw-bold mb-0">
-                    {feedback.length}
-                  </h3>
+                  <p className="text-muted mb-1">Total Feedback</p>
+                  <h3 className="fw-bold mb-0">{feedback.length}</h3>
                 </div>
 
                 <div className="rounded-circle bg-primary-subtle p-3">
                   <i className="bi bi-chat-left-text fs-4 text-primary"></i>
                 </div>
               </div>
-
             </div>
           </div>
         </div>
@@ -279,7 +253,6 @@ export const FeedbackPage: React.FC = () => {
         <div className="col-md-6">
           <div className="card border-0 shadow-sm h-100">
             <div className="card-body p-4">
-
               <div className="d-flex align-items-center justify-content-between">
                 <div>
                   <p className="text-muted mb-1">
@@ -296,34 +269,21 @@ export const FeedbackPage: React.FC = () => {
                   <i className="bi bi-star-fill fs-4 text-warning"></i>
                 </div>
               </div>
-
             </div>
           </div>
         </div>
-
       </div>
 
-      {/* MAIN CONTENT */}
-
       <div className="row g-4">
-
-        {/* SUBMIT FEEDBACK */}
-
         <div className="col-lg-5">
           <div className="card border-0 shadow-sm">
-
             <div className="card-body p-4">
-
               <h5 className="fw-bold mb-3">
                 Submit New Feedback
               </h5>
 
               <form onSubmit={handleSubmit}>
-
-                {/* CATEGORY */}
-
                 <div className="mb-3">
-
                   <label className="form-label fw-semibold">
                     Feedback Category
                   </label>
@@ -332,9 +292,7 @@ export const FeedbackPage: React.FC = () => {
                     className="form-select"
                     value={category}
                     onChange={(e) =>
-                      setCategory(
-                        e.target.value as FeedbackCategory
-                      )
+                      setCategory(e.target.value as FeedbackCategory)
                     }
                     disabled={submitting}
                   >
@@ -344,19 +302,14 @@ export const FeedbackPage: React.FC = () => {
                       </option>
                     ))}
                   </select>
-
                 </div>
 
-                {/* RATING */}
-
                 <div className="mb-3">
-
                   <label className="form-label fw-semibold d-block">
                     Your Rating
                   </label>
 
                   <div className="d-flex align-items-center gap-2">
-
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         key={star}
@@ -380,15 +333,10 @@ export const FeedbackPage: React.FC = () => {
                     <span className="ms-2 text-muted">
                       {rating}/5
                     </span>
-
                   </div>
-
                 </div>
 
-                {/* MESSAGE */}
-
                 <div className="mb-3">
-
                   <label className="form-label fw-semibold">
                     Your Message
                   </label>
@@ -399,9 +347,7 @@ export const FeedbackPage: React.FC = () => {
                     maxLength={2000}
                     placeholder="Write your feedback here..."
                     value={message}
-                    onChange={(e) =>
-                      setMessage(e.target.value)
-                    }
+                    onChange={(e) => setMessage(e.target.value)}
                     disabled={submitting}
                     required
                   />
@@ -409,10 +355,7 @@ export const FeedbackPage: React.FC = () => {
                   <div className="text-end text-muted small mt-1">
                     {message.length}/2000
                   </div>
-
                 </div>
-
-                {/* SUBMIT BUTTON */}
 
                 <button
                   type="submit"
@@ -431,23 +374,15 @@ export const FeedbackPage: React.FC = () => {
                     </>
                   )}
                 </button>
-
               </form>
-
             </div>
           </div>
         </div>
 
-        {/* FEEDBACK HISTORY */}
-
         <div className="col-lg-7">
-
           <div className="card border-0 shadow-sm">
-
             <div className="card-body p-4">
-
               <div className="d-flex justify-content-between align-items-center mb-3">
-
                 <h5 className="fw-bold mb-0">
                   My Feedback History
                 </h5>
@@ -461,29 +396,17 @@ export const FeedbackPage: React.FC = () => {
                   <i className="bi bi-arrow-clockwise me-1"></i>
                   Refresh
                 </button>
-
               </div>
 
-              {/* LOADING */}
-
               {loading ? (
-
                 <div className="text-center py-5">
-
                   <div className="spinner-border text-primary"></div>
-
                   <p className="text-muted mt-2 mb-0">
                     Loading feedback...
                   </p>
-
                 </div>
-
               ) : feedback.length === 0 ? (
-
-                /* EMPTY STATE */
-
                 <div className="text-center py-5">
-
                   <i className="bi bi-chat-square-dots display-4 text-muted"></i>
 
                   <h6 className="mt-3 fw-semibold">
@@ -493,32 +416,21 @@ export const FeedbackPage: React.FC = () => {
                   <p className="text-muted mb-0">
                     Your submitted feedback will appear here.
                   </p>
-
                 </div>
-
               ) : (
-
-                /* FEEDBACK LIST */
-
                 <div className="d-flex flex-column gap-3">
-
                   {feedback.map((item) => (
-
                     <div
                       key={item.id}
                       className="border rounded-3 p-3"
                     >
-
                       <div className="d-flex justify-content-between align-items-start gap-2">
-
                         <div>
-
                           <span className="badge bg-primary-subtle text-primary mb-2">
                             {item.category}
                           </span>
 
                           <div className="text-warning mb-2">
-
                             {[1, 2, 3, 4, 5].map((star) => (
                               <i
                                 key={star}
@@ -529,9 +441,7 @@ export const FeedbackPage: React.FC = () => {
                                 } me-1`}
                               ></i>
                             ))}
-
                           </div>
-
                         </div>
 
                         <button
@@ -547,7 +457,6 @@ export const FeedbackPage: React.FC = () => {
                             <i className="bi bi-trash"></i>
                           )}
                         </button>
-
                       </div>
 
                       <p className="mb-2 text-break">
@@ -556,24 +465,16 @@ export const FeedbackPage: React.FC = () => {
 
                       <small className="text-muted">
                         <i className="bi bi-clock me-1"></i>
-                        {item.createdAt}
+                        {item.createdAt || "Date unavailable"}
                       </small>
-
                     </div>
-
                   ))}
-
                 </div>
-
               )}
-
             </div>
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 };

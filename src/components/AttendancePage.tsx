@@ -10,7 +10,7 @@ import {
 import { UserProfile } from '../types';
 
 interface AttendancePageProps {
-  user?: UserProfile | null;
+  user?: (UserProfile & { role?: string }) | null;
 }
 
 interface AttendanceRecord {
@@ -22,12 +22,9 @@ interface AttendanceRecord {
 }
 
 interface ApiAttendanceRecord {
-  attendance_id: number;
-  user_id: number;
   course_id: number;
   course_code: string;
   course_name: string;
-  class_date: string;
   status: string;
 }
 
@@ -76,8 +73,9 @@ interface AdminAttendanceSummary {
 
 type AttendanceStatus = 'Present' | 'Absent';
 
-const getToday = () => {
+const getToday = (): string => {
   const today = new Date();
+
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, '0');
   const day = String(today.getDate()).padStart(2, '0');
@@ -85,12 +83,32 @@ const getToday = () => {
   return `${year}-${month}-${day}`;
 };
 
+const getErrorMessage = (error: any, fallback: string): string => {
+  return (
+    error?.response?.data?.message ||
+    error?.message ||
+    fallback
+  );
+};
+
+const getToken = (): string => {
+  return (
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token') ||
+    ''
+  );
+};
+
 export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
-  const role = String(user?.role || 'Student').trim().toLowerCase();
+  const role = String(user?.role || 'student')
+    .trim()
+    .toLowerCase();
 
   const isStudent = role === 'student';
   const isTeacher = role === 'teacher';
   const isAdmin = role === 'admin';
+
+  const token = getToken();
 
   // ======================================
   // STUDENT STATE
@@ -113,6 +131,7 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
   const [classDate, setClassDate] = useState(getToday());
 
   const [students, setStudents] = useState<TeacherStudent[]>([]);
+
   const [attendance, setAttendance] = useState<
     Record<number, AttendanceStatus | ''>
   >({});
@@ -140,49 +159,132 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
   const [adminSearch, setAdminSearch] = useState('');
   const [adminStatusFilter, setAdminStatusFilter] = useState('All');
 
-  const token =
-    localStorage.getItem('token') ||
-    sessionStorage.getItem('token') ||
-    '';
+  // ======================================
+  // ATTENDANCE CALCULATOR
+  // ======================================
+
+  const calculateMargin = (
+    attended: number,
+    held: number,
+    target: number
+  ) => {
+    if (held <= 0) {
+      return { status: 'none', count: 0 };
+    }
+
+    if (target >= 100) {
+      return { status: 'needed', count: 0 };
+    }
+
+    const currentPercentage = (attended / held) * 100;
+
+    if (currentPercentage >= target) {
+      const maxHeld = attended / (target / 100);
+      const safeMisses = Math.floor(maxHeld - held);
+
+      return {
+        status: 'safe',
+        count: Math.max(0, safeMisses),
+      };
+    }
+
+    const needed = Math.ceil(
+      (target * held - 100 * attended) / (100 - target)
+    );
+
+    return {
+      status: 'needed',
+      count: Math.max(0, needed),
+    };
+  };
+
+  const quickMargin = calculateMargin(
+    quickAttended,
+    quickHeld,
+    targetPercent
+  );
 
   // ======================================
-  // LOAD ADMIN ATTENDANCE
+  // LOAD STUDENT ATTENDANCE
   // ======================================
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isStudent) {
+      setLoading(false);
+      return;
+    }
 
-    const loadAdminAttendance = async () => {
+    let active = true;
+
+    const fetchAttendance = async () => {
       try {
-        setAdminLoading(true);
-        setAdminError('');
+        setLoading(true);
+        setErrorMessage('');
 
         if (!token) {
-          throw new Error('Please log in again.');
+          throw new Error('Please log in again to view attendance.');
         }
 
-        const response = await getAdminAttendanceData(token);
+        const response = await getAttendanceData(token);
 
-        setAdminRecords(
-          Array.isArray(response?.attendance)
-            ? response.attendance
-            : []
-        );
+        if (!response || !Array.isArray(response.attendance)) {
+          throw new Error('Invalid attendance API response.');
+        }
 
-        setAdminSummary(response?.summary || null);
+        const attendanceRows: ApiAttendanceRecord[] =
+          response.attendance;
+
+        const courseMap = new Map<string, AttendanceRecord>();
+
+        attendanceRows.forEach((item) => {
+          const courseId = String(item.course_id);
+
+          if (!courseMap.has(courseId)) {
+            courseMap.set(courseId, {
+              id: courseId,
+              courseCode: item.course_code || `COURSE-${courseId}`,
+              courseTitle: item.course_name || 'Course',
+              attendedClasses: 0,
+              totalClasses: 0,
+            });
+          }
+
+          const course = courseMap.get(courseId)!;
+
+          course.totalClasses += 1;
+
+          const status = String(item.status || '').toLowerCase();
+
+          if (status === 'present' || status === 'late') {
+            course.attendedClasses += 1;
+          }
+        });
+
+        if (active) {
+          setRecords(Array.from(courseMap.values()));
+        }
       } catch (error: any) {
-        setAdminError(
-          error.response?.data?.message ||
-            error.message ||
-            'Unable to load campus attendance records.'
-        );
+        if (active) {
+          setErrorMessage(
+            getErrorMessage(
+              error,
+              'Unable to load attendance records.'
+            )
+          );
+        }
       } finally {
-        setAdminLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
-    loadAdminAttendance();
-  }, [isAdmin]);
+    fetchAttendance();
+
+    return () => {
+      active = false;
+    };
+  }, [isStudent, token]);
 
   // ======================================
   // LOAD TEACHER COURSES
@@ -190,6 +292,8 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
 
   useEffect(() => {
     if (!isTeacher) return;
+
+    let active = true;
 
     const loadCourses = async () => {
       try {
@@ -201,26 +305,38 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
         }
 
         const response = await getTeacherCourses(token);
-        const courseList = response?.courses || [];
 
-        setTeacherCourses(courseList);
+        const courseList: TeacherCourse[] =
+          Array.isArray(response?.courses)
+            ? response.courses
+            : [];
 
-        if (courseList.length > 0) {
-          setSelectedCourse(String(courseList[0].course_id));
+        if (active) {
+          setTeacherCourses(courseList);
+
+          if (courseList.length > 0) {
+            setSelectedCourse(String(courseList[0].course_id));
+          }
         }
       } catch (error: any) {
-        setTeacherError(
-          error.response?.data?.message ||
-            error.message ||
-            'Unable to load your courses.'
-        );
+        if (active) {
+          setTeacherError(
+            getErrorMessage(error, 'Unable to load your courses.')
+          );
+        }
       } finally {
-        setTeacherLoading(false);
+        if (active) {
+          setTeacherLoading(false);
+        }
       }
     };
 
     loadCourses();
-  }, [isTeacher]);
+
+    return () => {
+      active = false;
+    };
+  }, [isTeacher, token]);
 
   // ======================================
   // LOAD TEACHER STUDENTS AND HISTORY
@@ -228,6 +344,8 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
 
   useEffect(() => {
     if (!isTeacher || !selectedCourse || !token) return;
+
+    let active = true;
 
     const loadCourseAttendance = async () => {
       try {
@@ -237,16 +355,23 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
 
         const courseId = Number(selectedCourse);
 
-        const [studentResponse, historyResponse] = await Promise.all([
-          getCourseStudents(token, courseId),
-          getCourseAttendanceHistory(token, courseId),
-        ]);
+        const [studentResponse, historyResponse] =
+          await Promise.all([
+            getCourseStudents(token, courseId),
+            getCourseAttendanceHistory(token, courseId),
+          ]);
 
         const studentList: TeacherStudent[] =
-          studentResponse?.students || [];
+          Array.isArray(studentResponse?.students)
+            ? studentResponse.students
+            : [];
 
         const historyList: TeacherHistoryRecord[] =
-          historyResponse?.attendance || [];
+          Array.isArray(historyResponse?.attendance)
+            ? historyResponse.attendance
+            : [];
+
+        if (!active) return;
 
         setStudents(studentList);
         setHistory(historyList);
@@ -275,21 +400,81 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
 
         setAttendance(existingAttendance);
       } catch (error: any) {
-        setTeacherError(
-          error.response?.data?.message ||
-            error.message ||
-            'Unable to load student attendance.'
-        );
+        if (active) {
+          setTeacherError(
+            getErrorMessage(
+              error,
+              'Unable to load student attendance.'
+            )
+          );
+        }
       } finally {
-        setTeacherLoading(false);
+        if (active) {
+          setTeacherLoading(false);
+        }
       }
     };
 
     loadCourseAttendance();
-  }, [isTeacher, selectedCourse, classDate]);
+
+    return () => {
+      active = false;
+    };
+  }, [isTeacher, selectedCourse, classDate, token]);
 
   // ======================================
-  // UPDATE INDIVIDUAL ATTENDANCE
+  // LOAD ADMIN ATTENDANCE
+  // ======================================
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    let active = true;
+
+    const loadAdminAttendance = async () => {
+      try {
+        setAdminLoading(true);
+        setAdminError('');
+
+        if (!token) {
+          throw new Error('Please log in again.');
+        }
+
+        const response = await getAdminAttendanceData(token);
+
+        if (!response || !Array.isArray(response.attendance)) {
+          throw new Error('Invalid admin attendance response.');
+        }
+
+        if (active) {
+          setAdminRecords(response.attendance);
+          setAdminSummary(response.summary || null);
+        }
+      } catch (error: any) {
+        if (active) {
+          setAdminError(
+            getErrorMessage(
+              error,
+              'Unable to load campus attendance records.'
+            )
+          );
+        }
+      } finally {
+        if (active) {
+          setAdminLoading(false);
+        }
+      }
+    };
+
+    loadAdminAttendance();
+
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, token]);
+
+  // ======================================
+  // TEACHER ATTENDANCE ACTIONS
   // ======================================
 
   const updateStudentAttendance = (
@@ -302,10 +487,6 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
     }));
   };
 
-  // ======================================
-  // MARK ALL STUDENTS
-  // ======================================
-
   const markAllStudents = (status: AttendanceStatus) => {
     const updated: Record<number, AttendanceStatus> = {};
 
@@ -315,10 +496,6 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
 
     setAttendance(updated);
   };
-
-  // ======================================
-  // SAVE TEACHER ATTENDANCE
-  // ======================================
 
   const handleSaveAttendance = async () => {
     try {
@@ -369,12 +546,14 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
         Number(selectedCourse)
       );
 
-      setHistory(historyResponse?.attendance || []);
+      setHistory(
+        Array.isArray(historyResponse?.attendance)
+          ? historyResponse.attendance
+          : []
+      );
     } catch (error: any) {
       setTeacherError(
-        error.response?.data?.message ||
-          error.message ||
-          'Unable to save attendance.'
+        getErrorMessage(error, 'Unable to save attendance.')
       );
     } finally {
       setSavingAttendance(false);
@@ -393,160 +572,8 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
     (student) => attendance[student.user_id] === 'Absent'
   ).length;
 
-  const unmarkedCount = students.length - presentCount - absentCount;
-
-  // ======================================
-  // ATTENDANCE CALCULATOR
-  // ======================================
-
-  const calculateMargin = (
-    attended: number,
-    held: number,
-    target: number
-  ) => {
-    if (held <= 0) {
-      return { status: 'none', count: 0 };
-    }
-
-    if (target >= 100) {
-      return { status: 'needed', count: 0 };
-    }
-
-    const currentPct = (attended / held) * 100;
-
-    if (currentPct >= target) {
-      const maxHeld = attended / (target / 100);
-      const safeMisses = Math.floor(maxHeld - held);
-
-      return {
-        status: 'safe',
-        count: Math.max(0, safeMisses),
-      };
-    }
-
-    const needed = Math.ceil(
-      (target * held - 100 * attended) / (100 - target)
-    );
-
-    return {
-      status: 'needed',
-      count: Math.max(0, needed),
-    };
-  };
-
-  // ======================================
-  // UPDATE STUDENT RECORD
-  // ======================================
-
-  const handleUpdateRecord = (
-    id: string,
-    field: 'totalClasses' | 'attendedClasses',
-    value: number
-  ) => {
-    setRecords((previous) =>
-      previous.map((record) => {
-        if (record.id !== id) return record;
-
-        const updated = {
-          ...record,
-          [field]: Math.max(0, value),
-        };
-
-        if (updated.attendedClasses > updated.totalClasses) {
-          updated.attendedClasses = updated.totalClasses;
-        }
-
-        return updated;
-      })
-    );
-  };
-
-  // ======================================
-  // LOAD STUDENT ATTENDANCE
-  // ======================================
-
-  useEffect(() => {
-    if (!isStudent) {
-      setLoading(false);
-      return;
-    }
-
-    const fetchAttendance = async () => {
-      try {
-        if (!token) {
-          setErrorMessage('Please log in again to view attendance.');
-          return;
-        }
-
-        const data = await getAttendanceData(token);
-
-        if (!data || !Array.isArray(data.attendance)) {
-          throw new Error('Invalid attendance API response.');
-        }
-
-        const attendanceRows: ApiAttendanceRecord[] = data.attendance;
-        const courseMap = new Map<string, AttendanceRecord>();
-
-        attendanceRows.forEach((item) => {
-          const courseId = String(item.course_id);
-
-          if (!courseMap.has(courseId)) {
-            courseMap.set(courseId, {
-              id: courseId,
-              courseCode: item.course_code || `COURSE-${courseId}`,
-              courseTitle: item.course_name || 'Course',
-              attendedClasses: 0,
-              totalClasses: 0,
-            });
-          }
-
-          const course = courseMap.get(courseId)!;
-          course.totalClasses += 1;
-
-          const status = String(item.status || '').toLowerCase();
-
-          if (status === 'present' || status === 'late') {
-            course.attendedClasses += 1;
-          }
-        });
-
-        setRecords(Array.from(courseMap.values()));
-      } catch (error: any) {
-        setErrorMessage(
-          error.response?.data?.message ||
-            error.message ||
-            'Unable to load attendance records.'
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchAttendance();
-  }, [isStudent]);
-
-  // ======================================
-  // STUDENT STATISTICS
-  // ======================================
-
-  const totalHeld = records.reduce(
-    (sum, item) => sum + item.totalClasses,
-    0
-  );
-
-  const totalAttended = records.reduce(
-    (sum, item) => sum + item.attendedClasses,
-    0
-  );
-
-  const overallPercentage =
-    totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0;
-
-  const quickMargin = calculateMargin(
-    quickAttended,
-    quickHeld,
-    targetPercent
-  );
+  const unmarkedCount =
+    students.length - presentCount - absentCount;
 
   // ======================================
   // ADMIN STATISTICS AND FILTERING
@@ -575,14 +602,30 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
       String(item.course_code || '').toLowerCase().includes(search) ||
       String(item.course_name || '').toLowerCase().includes(search);
 
-    const status = String(item.status || '').toLowerCase();
-
     const matchesStatus =
       adminStatusFilter === 'All' ||
-      status === adminStatusFilter.toLowerCase();
+      String(item.status).toLowerCase() ===
+        adminStatusFilter.toLowerCase();
 
     return matchesSearch && matchesStatus;
   });
+
+  // ======================================
+  // STUDENT STATISTICS
+  // ======================================
+
+  const totalHeld = records.reduce(
+    (sum, item) => sum + item.totalClasses,
+    0
+  );
+
+  const totalAttended = records.reduce(
+    (sum, item) => sum + item.attendedClasses,
+    0
+  );
+
+  const overallPercentage =
+    totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0;
 
   // ======================================
   // TEACHER DASHBOARD
@@ -643,6 +686,7 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
                   setSelectedCourse(event.target.value);
                   setStudents([]);
                   setAttendance({});
+                  setHistory([]);
                   setTeacherMessage('');
                   setTeacherError('');
                 }}
@@ -951,11 +995,8 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
                             <td>
                               {String(item.class_date).slice(0, 10)}
                             </td>
-
                             <td>{item.full_name}</td>
-
                             <td>{item.student_id || '—'}</td>
-
                             <td>
                               <span
                                 className={`badge rounded-pill ${
@@ -1105,11 +1146,9 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
           ) : filteredAdminRecords.length === 0 ? (
             <div className="text-center py-5">
               <i className="bi bi-calendar-x fs-1 text-secondary"></i>
-
               <h3 className="h6 fw-bold mt-3">
                 No attendance records found
               </h3>
-
               <p className="text-secondary small mb-0">
                 There are no records matching your search or filter.
               </p>
@@ -1140,7 +1179,6 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
                           <div className="fw-semibold">
                             {item.full_name || '—'}
                           </div>
-
                           <div className="small text-secondary">
                             User #{item.user_id}
                           </div>
@@ -1156,20 +1194,21 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
                           <div className="fw-semibold">
                             {item.course_code || `Course ${item.course_id}`}
                           </div>
-
                           <div className="small text-secondary">
                             {item.course_name || '—'}
                           </div>
                         </td>
 
                         <td>
-                          {String(item.class_date || '').slice(0, 10) || '—'}
+                          {String(item.class_date || '').slice(0, 10) ||
+                            '—'}
                         </td>
 
                         <td>
                           <span
                             className={`badge rounded-pill ${
-                              String(item.status).toLowerCase() === 'present'
+                              String(item.status).toLowerCase() ===
+                              'present'
                                 ? 'bg-success-subtle text-success'
                                 : 'bg-danger-subtle text-danger'
                             }`}
@@ -1231,7 +1270,6 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
               <h2 className="h6 fw-bold text-body mb-1">
                 Overall Attendance Rate
               </h2>
-
               <p className="text-secondary small mb-0">
                 Across all courses
               </p>
@@ -1268,11 +1306,9 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
           {!loading && !errorMessage && records.length === 0 && (
             <div className="glass-card p-4 rounded-4 border text-center">
               <i className="bi bi-calendar-x fs-1 text-secondary"></i>
-
               <h3 className="h6 fw-bold mt-3">
                 No attendance records yet
               </h3>
-
               <p className="text-secondary small mb-0">
                 Your attendance records will appear here when they are added.
               </p>
@@ -1304,7 +1340,6 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
                       <span className="badge bg-primary text-white font-monospace rounded-pill px-2 py-1 me-2">
                         {item.courseCode}
                       </span>
-
                       <strong className="text-body small">
                         {item.courseTitle}
                       </strong>
@@ -1326,7 +1361,6 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
                       <div className="small text-muted mb-1">
                         Attended Classes
                       </div>
-
                       <div className="fw-bold">
                         {item.attendedClasses}
                       </div>
@@ -1336,7 +1370,6 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
                       <div className="small text-muted mb-1">
                         Total Classes Held
                       </div>
-
                       <div className="fw-bold">
                         {item.totalClasses}
                       </div>
@@ -1397,6 +1430,8 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
           </div>
         </div>
 
+        {/* QUICK CALCULATOR */}
+
         <div className="col-lg-4">
           <div
             className="glass-card p-4 rounded-4 border sticky-top"
@@ -1404,7 +1439,6 @@ export const AttendancePage: React.FC<AttendancePageProps> = ({ user }) => {
           >
             <div className="d-flex align-items-center gap-2 mb-3">
               <i className="bi bi-calculator-fill text-primary fs-4"></i>
-
               <h2 className="h6 fw-extrabold text-body mb-0">
                 Quick Calculator
               </h2>

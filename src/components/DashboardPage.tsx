@@ -58,6 +58,7 @@ const formatTime = (time?: string) => {
 
 const formatDate = (date?: string) => {
   if (!date) return '';
+
   const parsedDate = new Date(date);
 
   if (Number.isNaN(parsedDate.getTime())) {
@@ -126,6 +127,12 @@ const adminActions: DashboardAction[] = [
     icon: 'book',
   },
   {
+    view: 'admin-student-courses',
+    label: 'Student Course Management',
+    description: 'Search students and manage their course enrollments',
+    icon: 'people',
+  },
+  {
     view: 'announcements',
     label: 'Announcements',
     description: 'Manage campus announcements',
@@ -183,8 +190,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     .trim()
     .toLowerCase();
 
-  const displayName =
-    user.name || user.full_name || 'User';
+  const displayName = user.name || user.full_name || 'User';
 
   const department =
     user.major ||
@@ -1140,3 +1146,5 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     </div>
   );
 };
+
+export default DashboardPage;

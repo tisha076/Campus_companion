@@ -28,7 +28,9 @@ import { AboutPage } from './components/AboutPage';
 import { ContactPage } from './components/ContactPage';
 import AnnouncementsPage from './components/AnnouncementsPage';
 import EventsPage from './components/EventsPage';
+import AdminStudentCoursesPage from './components/AdminStudentCoursesPage';
 
+const Courses = CoursesPage as React.ComponentType<any>;
 const Routine = RoutinePage as React.ComponentType<any>;
 const Assignments = AssignmentsPage as React.ComponentType<any>;
 const Cgpa = CgpaPage as React.ComponentType<any>;
@@ -127,6 +129,9 @@ const App: React.FC = () => {
   const isLandingPage =
     currentView === 'landing' || currentView === 'home';
 
+  const isAdmin =
+    String(user?.role || '').toLowerCase() === 'admin';
+
   return (
     <div className={darkMode ? 'app dark-mode' : 'app'}>
       <Navbar
@@ -167,7 +172,7 @@ const App: React.FC = () => {
         )}
 
         {currentView === 'courses' && user && (
-          <CoursesPage user={user} onNavigate={handleNavigate} />
+          <Courses user={user} onNavigate={handleNavigate} />
         )}
 
         {currentView === 'routine' && user && (
@@ -200,6 +205,10 @@ const App: React.FC = () => {
 
         {currentView === 'lost-and-found' && user && (
           <LostAndFoundPage />
+        )}
+
+        {currentView === 'admin-student-courses' && user && isAdmin && (
+          <AdminStudentCoursesPage />
         )}
 
         {currentView === 'announcements' && user && (

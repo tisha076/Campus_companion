@@ -1,602 +1,372 @@
 
 import React, { useEffect, useState } from "react";
-import API, {
-  getMyEnrollments,
-  enrollInCourse,
-  dropCourse,
+import {
+  searchAdminStudents,
+  getAdminStudentCourses,
+  removeAdminStudentEnrollment,
+  type AdminStudentEnrollment,
 } from "../services/api";
 
-interface Course {
-  course_id: number;
-  course_code: string;
-  course_name: string;
-  department: string;
-  credit_hours: number;
-}
-
-interface Enrollment {
-  id: number;
+interface AdminStudent {
   user_id: number;
-  course_id: number;
-  semester: string;
-  academic_year: string;
-  course_code: string;
-  course_name: string;
-  department: string;
-  credit_hours: number;
+  full_name: string;
+  email: string;
+  student_id?: string | null;
+  department?: string | null;
 }
 
-const CoursesPage: React.FC = () => {
-  const [studentDepartment, setStudentDepartment] = useState("");
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+const getStoredToken = (): string => {
+  return (
+    localStorage.getItem("token") ||
+    sessionStorage.getItem("token") ||
+    ""
+  );
+};
+
+const getErrorMessage = (error: any): string => {
+  return (
+    error?.response?.data?.message ||
+    error?.message ||
+    "Something went wrong. Please try again."
+  );
+};
+
+const AdminStudentCoursesPage: React.FC = () => {
+  const token = getStoredToken();
 
   const [search, setSearch] = useState("");
-  const [semester, setSemester] = useState("Spring");
-  const [academicYear, setAcademicYear] = useState("2026-2027");
+  const [students, setStudents] = useState<AdminStudent[]>([]);
+  const [selectedStudent, setSelectedStudent] =
+    useState<AdminStudent | null>(null);
 
-  const [loading, setLoading] = useState(true);
-  const [enrollmentLoading, setEnrollmentLoading] = useState(true);
-  const [busyCourseId, setBusyCourseId] = useState<number | null>(null);
+  const [enrollments, setEnrollments] =
+    useState<AdminStudentEnrollment[]>([]);
+
+  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [loadingCourses, setLoadingCourses] = useState(false);
+  const [removingId, setRemovingId] = useState<number | null>(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const getToken = () =>
-    localStorage.getItem("token") ||
-    sessionStorage.getItem("token");
-
-  // ======================================
-  // LOAD STUDENT DEPARTMENT
-  // ======================================
-
-  useEffect(() => {
-    const fetchDepartment = async () => {
-      try {
-        const token = getToken();
-
-        if (!token) {
-          throw new Error("Please log in again.");
-        }
-
-        const response = await API.get("/courses/my-department", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        setStudentDepartment(response.data.department || "");
-      } catch (err: any) {
-        console.error("Department error:", err);
-
-        setError(
-          err.response?.data?.message ||
-          err.message ||
-          "Unable to load your department."
-        );
-
-        setLoading(false);
-      }
-    };
-
-    fetchDepartment();
-  }, []);
-
-  // ======================================
-  // LOAD ALL COURSES
-  // ======================================
-
-  useEffect(() => {
-    if (!studentDepartment) return;
-
-    const fetchCourses = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const token = getToken();
-
-        if (!token) {
-          throw new Error("Please log in again.");
-        }
-
-        const response = await API.get("/courses", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          params: {
-            search: search.trim(),
-          },
-        });
-
-        setCourses(response.data.courses || []);
-      } catch (err: any) {
-        console.error("Courses error:", err);
-
-        setError(
-          err.response?.data?.message ||
-          err.message ||
-          "Unable to load courses."
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchCourses();
-  }, [studentDepartment, search]);
-
-  // ======================================
-  // LOAD ENROLLMENTS
-  // ======================================
-
-  const fetchEnrollments = async () => {
-    try {
-      setEnrollmentLoading(true);
-
-      const token = getToken();
-
-      if (!token) {
-        throw new Error("Please log in again.");
-      }
-
-      const response = await getMyEnrollments(token);
-
-      setEnrollments(response.enrollments || []);
-    } catch (err: any) {
-      console.error("Enrollment error:", err);
-
-      setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to load enrolled courses."
-      );
-    } finally {
-      setEnrollmentLoading(false);
+  const loadStudents = async (searchValue = "") => {
+    if (!token) {
+      setError("Your login session has expired. Please log in again.");
+      return;
     }
-  };
 
-  useEffect(() => {
-    if (studentDepartment) {
-      fetchEnrollments();
-    }
-  }, [studentDepartment]);
-
-  // ======================================
-  // SEPARATE DEPARTMENT COURSES
-  // ======================================
-
-  const myDepartmentCourses = courses.filter(
-    (course) =>
-      course.department?.trim().toLowerCase() ===
-      studentDepartment.trim().toLowerCase()
-  );
-
-  const otherDepartmentCourses = courses.filter(
-    (course) =>
-      course.department?.trim().toLowerCase() !==
-      studentDepartment.trim().toLowerCase()
-  );
-
-  // ======================================
-  // CHECK ENROLLMENT
-  // ======================================
-
-  const isEnrolled = (courseId: number) =>
-    enrollments.some(
-      (item) =>
-        Number(item.course_id) === Number(courseId) &&
-        item.semester === semester &&
-        item.academic_year === academicYear
-    );
-
-  // ======================================
-  // ENROLL IN COURSE
-  // ======================================
-
-  const handleEnroll = async (courseId: number) => {
     try {
-      setBusyCourseId(courseId);
+      setLoadingStudents(true);
       setError("");
       setSuccess("");
 
-      const token = getToken();
+      const response = await searchAdminStudents(searchValue, token);
 
-      if (!token) {
-        throw new Error("Please log in again.");
-      }
-
-      if (!academicYear.trim()) {
-        setError("Please enter an academic year.");
-        return;
-      }
-
-      await enrollInCourse(
-        {
-          courseId,
-          semester,
-          academicYear: academicYear.trim(),
-        },
-        token
+      setStudents(
+        Array.isArray(response?.students) ? response.students : []
       );
-
-      setSuccess("Successfully enrolled in the course!");
-
-      await fetchEnrollments();
-    } catch (err: any) {
-      console.error("Enrollment error:", err);
-
-      setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to enroll in this course."
-      );
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setStudents([]);
     } finally {
-      setBusyCourseId(null);
+      setLoadingStudents(false);
     }
   };
 
-  // ======================================
-  // DROP COURSE
-  // ======================================
+  const loadStudentCourses = async (student: AdminStudent) => {
+    if (!token) {
+      setError("Your login session has expired. Please log in again.");
+      return;
+    }
 
-  const handleDrop = async (item: Enrollment) => {
+    try {
+      setSelectedStudent(student);
+      setEnrollments([]);
+      setLoadingCourses(true);
+      setError("");
+      setSuccess("");
+
+      const response = await getAdminStudentCourses(
+        student.user_id,
+        token
+      );
+
+      const courseList =
+        response?.courses ||
+        response?.enrollments ||
+        [];
+
+      setEnrollments(
+        Array.isArray(courseList) ? courseList : []
+      );
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setEnrollments([]);
+    } finally {
+      setLoadingCourses(false);
+    }
+  };
+
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSelectedStudent(null);
+    setEnrollments([]);
+    loadStudents(search.trim());
+  };
+
+  const handleRemoveCourse = async (
+    enrollment: AdminStudentEnrollment
+  ) => {
+    if (!selectedStudent || !token) return;
+
+    const enrollmentId = Number(enrollment.id);
+
+    if (!Number.isFinite(enrollmentId) || enrollmentId <= 0) {
+      setError("Invalid enrollment ID.");
+      return;
+    }
+
     const confirmed = window.confirm(
-      `Are you sure you want to drop ${item.course_code}?`
+      `Are you sure you want to remove ${enrollment.course_code} - ${enrollment.course_name} from ${selectedStudent.full_name}'s account?`
     );
 
     if (!confirmed) return;
 
     try {
-      setBusyCourseId(item.course_id);
+      setRemovingId(enrollmentId);
       setError("");
       setSuccess("");
 
-      const token = getToken();
-
-      if (!token) {
-        throw new Error("Please log in again.");
-      }
-
-      await dropCourse(
-        item.course_id,
-        item.semester,
-        item.academic_year,
+      await removeAdminStudentEnrollment(
+        selectedStudent.user_id,
+        enrollmentId,
         token
       );
 
-      setSuccess(`${item.course_code} dropped successfully.`);
-
-      await fetchEnrollments();
-    } catch (err: any) {
-      console.error("Drop course error:", err);
-
-      setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to drop course."
+      setSuccess(
+        `${enrollment.course_code} was successfully removed from ${selectedStudent.full_name}'s account.`
       );
+
+      await loadStudentCourses(selectedStudent);
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
-      setBusyCourseId(null);
+      setRemovingId(null);
     }
   };
 
-  // ======================================
-  // COURSE CARD
-  // ======================================
+  useEffect(() => {
+    loadStudents("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const renderCourseCard = (
-    course: Course,
-    allowEnrollment: boolean
-  ) => {
-    const enrolled = isEnrolled(course.course_id);
+  return (
+    <div className="container-fluid py-4">
+      <div className="mb-4">
+        <h2 className="fw-bold mb-2">Student Course Management</h2>
+        <p className="text-muted mb-0">
+          Search for a student, view their enrolled courses, and manage
+          individual course enrollments.
+        </p>
+      </div>
 
-    return (
-      <div
-        className="col-md-6 col-lg-4"
-        key={course.course_id}
-      >
-        <div className="card h-100 shadow-sm">
-          <div className="card-body d-flex flex-column">
-            <span className="badge bg-primary mb-3 align-self-start">
-              {course.department}
-            </span>
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          {error}
+        </div>
+      )}
 
-            <h5 className="fw-bold">
-              {course.course_name}
-            </h5>
+      {success && (
+        <div className="alert alert-success" role="alert">
+          {success}
+        </div>
+      )}
 
-            <p className="text-muted mb-2">
-              Course Code: {course.course_code}
-            </p>
+      <div className="card border-0 shadow-sm mb-4">
+        <div className="card-body p-4">
+          <h5 className="fw-semibold mb-3">Find a Student</h5>
 
-            <p className="mb-3">
-              <strong>Credit Hours:</strong>{" "}
-              {course.credit_hours}
-            </p>
+          <form onSubmit={handleSearch}>
+            <div className="row g-2">
+              <div className="col-md-9">
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Search by student name, email, or student ID"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </div>
 
-            <div className="mt-auto">
-              {!allowEnrollment ? (
+              <div className="col-md-3">
                 <button
-                  className="btn btn-outline-secondary w-100"
-                  disabled
-                >
-                  <i className="bi bi-eye me-2" />
-                  Browse Only
-                </button>
-              ) : enrolled ? (
-                <button
-                  className="btn btn-success w-100"
-                  disabled
-                >
-                  <i className="bi bi-check-circle me-2" />
-                  Enrolled
-                </button>
-              ) : (
-                <button
+                  type="submit"
                   className="btn btn-primary w-100"
-                  disabled={
-                    busyCourseId === course.course_id ||
-                    !academicYear.trim()
-                  }
-                  onClick={() => handleEnroll(course.course_id)}
+                  disabled={loadingStudents}
                 >
-                  {busyCourseId === course.course_id ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <i className="bi bi-plus-circle me-2" />
-                      Enroll Now
-                    </>
-                  )}
+                  {loadingStudents ? "Searching..." : "Search Students"}
                 </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div className="row g-4">
+        <div className="col-lg-5">
+          <div className="card border-0 shadow-sm h-100">
+            <div className="card-body p-4">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <h5 className="fw-semibold mb-0">Students</h5>
+
+                <span className="badge bg-secondary">
+                  {students.length}
+                </span>
+              </div>
+
+              {loadingStudents ? (
+                <div className="text-center py-4">
+                  <div className="spinner-border text-primary" />
+                  <p className="text-muted mt-2 mb-0">
+                    Loading students...
+                  </p>
+                </div>
+              ) : students.length === 0 ? (
+                <p className="text-muted text-center py-4 mb-0">
+                  No students found.
+                </p>
+              ) : (
+                <div className="list-group">
+                  {students.map((student) => (
+                    <button
+                      key={student.user_id}
+                      type="button"
+                      className={`list-group-item list-group-item-action ${
+                        selectedStudent?.user_id === student.user_id
+                          ? "active"
+                          : ""
+                      }`}
+                      onClick={() => loadStudentCourses(student)}
+                    >
+                      <div className="fw-semibold">
+                        {student.full_name}
+                      </div>
+
+                      <small className="d-block">
+                        {student.email}
+                      </small>
+
+                      <small className="d-block">
+                        Student ID: {student.student_id || "Not provided"}
+                      </small>
+
+                      <small className="d-block">
+                        Department: {student.department || "Not provided"}
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-7">
+          <div className="card border-0 shadow-sm h-100">
+            <div className="card-body p-4">
+              <h5 className="fw-semibold mb-3">Enrolled Courses</h5>
+
+              {!selectedStudent ? (
+                <div className="text-center text-muted py-5">
+                  <h6>Select a student first</h6>
+                  <p className="mb-0">
+                    Their enrolled courses will appear here.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="bg-light rounded p-3 mb-3">
+                    <h6 className="fw-bold mb-1">
+                      {selectedStudent.full_name}
+                    </h6>
+
+                    <small className="text-muted">
+                      {selectedStudent.email}
+                    </small>
+                  </div>
+
+                  {loadingCourses ? (
+                    <div className="text-center py-4">
+                      <div className="spinner-border text-primary" />
+                      <p className="text-muted mt-2 mb-0">
+                        Loading enrolled courses...
+                      </p>
+                    </div>
+                  ) : enrollments.length === 0 ? (
+                    <div className="text-center text-muted py-5">
+                      <h6>No enrolled courses</h6>
+                      <p className="mb-0">
+                        This student currently has no course enrollments.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="table table-hover align-middle">
+                        <thead>
+                          <tr>
+                            <th>Course</th>
+                            <th>Semester</th>
+                            <th>Year</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+
+                        <tbody>
+                          {enrollments.map((course) => (
+                            <tr key={course.id}>
+                              <td>
+                                <div className="fw-semibold">
+                                  {course.course_code}
+                                </div>
+
+                                <small className="text-muted">
+                                  {course.course_name}
+                                </small>
+                              </td>
+
+                              <td>{course.semester || "N/A"}</td>
+
+                              <td>{course.academic_year || "N/A"}</td>
+
+                              <td>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-danger"
+                                  disabled={
+                                    removingId !== null ||
+                                    loadingCourses
+                                  }
+                                  onClick={() => handleRemoveCourse(course)}
+                                >
+                                  {removingId === Number(course.id)
+                                    ? "Removing..."
+                                    : "Remove"}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
         </div>
       </div>
-    );
-  };
-
-  // ======================================
-  // PAGE
-  // ======================================
-
-  return (
-    <div className="container py-4">
-
-      <div className="mb-4">
-        <h2 className="fw-bold">Course Catalog</h2>
-
-        <p className="text-muted">
-          Explore courses from your department and other departments.
-        </p>
-
-        {studentDepartment && (
-          <span className="badge bg-primary fs-6">
-            My Department: {studentDepartment}
-          </span>
-        )}
-      </div>
-
-      {success && (
-        <div className="alert alert-success alert-dismissible fade show">
-          {success}
-          <button
-            className="btn-close"
-            onClick={() => setSuccess("")}
-          />
-        </div>
-      )}
-
-      {error && (
-        <div className="alert alert-danger alert-dismissible fade show">
-          {error}
-          <button
-            className="btn-close"
-            onClick={() => setError("")}
-          />
-        </div>
-      )}
-
-      {/* ENROLLMENT SETTINGS */}
-
-      <div className="card shadow-sm mb-4">
-        <div className="card-body">
-          <h5 className="fw-bold mb-3">
-            Enrollment Information
-          </h5>
-
-          <div className="row g-3">
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">
-                Semester
-              </label>
-
-              <select
-                className="form-select"
-                value={semester}
-                onChange={(e) => setSemester(e.target.value)}
-              >
-                <option value="Spring">Spring</option>
-                <option value="Summer">Summer</option>
-                <option value="Fall">Fall</option>
-              </select>
-            </div>
-
-            <div className="col-md-6">
-              <label className="form-label fw-semibold">
-                Academic Year
-              </label>
-
-              <input
-                className="form-control"
-                value={academicYear}
-                onChange={(e) => setAcademicYear(e.target.value)}
-                placeholder="Example: 2026-2027"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* SEARCH */}
-
-      <div className="mb-4">
-        <input
-          type="text"
-          className="form-control"
-          placeholder="Search courses by name, code or department..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      {loading ? (
-        <div className="text-center py-5">
-          <div className="spinner-border text-primary" />
-          <p className="mt-2">Loading courses...</p>
-        </div>
-      ) : (
-        <>
-          {/* MY DEPARTMENT */}
-
-          <div className="mb-5">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <div>
-                <h4 className="fw-bold mb-1">
-                  My Department Courses
-                </h4>
-                <p className="text-muted mb-0">
-                  Available courses from {studentDepartment}
-                </p>
-              </div>
-
-              <span className="badge bg-primary">
-                {myDepartmentCourses.length} Courses
-              </span>
-            </div>
-
-            {myDepartmentCourses.length === 0 ? (
-              <div className="alert alert-info">
-                No courses found in your department.
-              </div>
-            ) : (
-              <div className="row g-3">
-                {myDepartmentCourses.map((course) =>
-                  renderCourseCard(course, true)
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* OTHER DEPARTMENTS */}
-
-          <div className="mb-5 border-top pt-4">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <div>
-                <h4 className="fw-bold mb-1">
-                  Other Department Courses
-                </h4>
-                <p className="text-muted mb-0">
-                  Browse courses from other departments.
-                  Enrollment is restricted to your own department.
-                </p>
-              </div>
-
-              <span className="badge bg-secondary">
-                {otherDepartmentCourses.length} Courses
-              </span>
-            </div>
-
-            {otherDepartmentCourses.length === 0 ? (
-              <div className="alert alert-info">
-                No other department courses available.
-              </div>
-            ) : (
-              <div className="row g-3">
-                {otherDepartmentCourses.map((course) =>
-                  renderCourseCard(course, false)
-                )}
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {/* MY ENROLLED COURSES */}
-
-      <div className="border-top pt-4">
-        <div className="d-flex justify-content-between align-items-center mb-3">
-          <h4 className="fw-bold mb-0">
-            My Enrolled Courses
-          </h4>
-
-          <span className="badge bg-success">
-            {enrollments.length} Enrolled
-          </span>
-        </div>
-
-        {enrollmentLoading ? (
-          <div className="text-center py-4">
-            <div className="spinner-border text-primary" />
-            <p className="mt-2">Loading enrollments...</p>
-          </div>
-        ) : enrollments.length === 0 ? (
-          <div className="alert alert-info">
-            You have not enrolled in any courses yet.
-          </div>
-        ) : (
-          <div className="table-responsive">
-            <table className="table table-bordered table-hover align-middle">
-              <thead className="table-light">
-                <tr>
-                  <th>Course Code</th>
-                  <th>Course Name</th>
-                  <th>Department</th>
-                  <th>Credits</th>
-                  <th>Semester</th>
-                  <th>Academic Year</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {enrollments.map((item) => (
-                  <tr key={item.id}>
-                    <td className="fw-semibold">
-                      {item.course_code}
-                    </td>
-
-                    <td>{item.course_name}</td>
-                    <td>{item.department}</td>
-                    <td>{item.credit_hours}</td>
-                    <td>{item.semester}</td>
-                    <td>{item.academic_year}</td>
-
-                    <td>
-                      <button
-                        className="btn btn-sm btn-outline-danger"
-                        disabled={busyCourseId === item.course_id}
-                        onClick={() => handleDrop(item)}
-                      >
-                        {busyCourseId === item.course_id
-                          ? "Processing..."
-                          : "Drop Course"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
     </div>
   );
 };
 
-export default CoursesPage;
+export default AdminStudentCoursesPage;

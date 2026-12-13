@@ -1,12 +1,15 @@
 
 import express from "express";
 import db from "../config/db.js";
-import { verifyToken } from "../middleware/authMiddleware.js";
+import {
+  verifyToken,
+  authorizeRole,
+} from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
 // ======================================
-// GET ALL COURSES
+// GET ACTIVE COURSES (STUDENTS)
 // ======================================
 
 router.get("/", verifyToken, async (req, res) => {
@@ -21,7 +24,7 @@ router.get("/", verifyToken, async (req, res) => {
         department,
         credit_hours
       FROM courses
-      WHERE 1 = 1
+      WHERE is_active = 1
     `;
 
     const params = [];
@@ -41,7 +44,6 @@ router.get("/", verifyToken, async (req, res) => {
       `;
 
       const searchTerm = `%${search}%`;
-
       params.push(searchTerm, searchTerm, searchTerm);
     }
 
@@ -64,7 +66,103 @@ router.get("/", verifyToken, async (req, res) => {
 });
 
 // ======================================
-// GET ALL DEPARTMENTS
+// GET ALL COURSES (ADMIN)
+// Includes inactive courses
+// ======================================
+
+router.get(
+  "/admin/all",
+  verifyToken,
+  authorizeRole("admin"),
+  async (req, res) => {
+    try {
+      const [courses] = await db.query(`
+        SELECT
+          course_id,
+          course_code,
+          course_name,
+          department,
+          credit_hours,
+          is_active
+        FROM courses
+        ORDER BY department, course_code
+      `);
+
+      return res.status(200).json({
+        success: true,
+        courses,
+      });
+    } catch (error) {
+      console.error("Admin get courses error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to retrieve courses.",
+      });
+    }
+  }
+);
+
+// ======================================
+// ADMIN DEACTIVATE COURSE
+// ======================================
+
+router.delete(
+  "/admin/:courseId",
+  verifyToken,
+  authorizeRole("admin"),
+  async (req, res) => {
+    try {
+      const { courseId } = req.params;
+
+      if (!Number.isInteger(Number(courseId)) || Number(courseId) <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid course ID.",
+        });
+      }
+
+      const [courses] = await db.query(
+        "SELECT course_id, is_active FROM courses WHERE course_id = ?",
+        [courseId]
+      );
+
+      if (courses.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Course not found.",
+        });
+      }
+
+      if (Number(courses[0].is_active) === 0) {
+        return res.status(409).json({
+          success: false,
+          message: "This course is already removed.",
+        });
+      }
+
+      await db.query(
+        "UPDATE courses SET is_active = 0 WHERE course_id = ?",
+        [courseId]
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Course removed successfully. Student enrollment records are preserved.",
+      });
+    } catch (error) {
+      console.error("Admin remove course error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to remove course.",
+      });
+    }
+  }
+);
+
+// ======================================
+// GET ALL ACTIVE DEPARTMENTS
 // ======================================
 
 router.get("/departments", verifyToken, async (req, res) => {
@@ -72,7 +170,8 @@ router.get("/departments", verifyToken, async (req, res) => {
     const [departments] = await db.query(`
       SELECT DISTINCT department
       FROM courses
-      WHERE department IS NOT NULL
+      WHERE is_active = 1
+      AND department IS NOT NULL
       AND department != ''
       ORDER BY department
     `);
@@ -126,7 +225,7 @@ router.get("/my-department", verifyToken, async (req, res) => {
 });
 
 // ======================================
-// GET STUDENT'S ENROLLED COURSES
+// GET STUDENT'S ACTIVE ENROLLED COURSES
 // ======================================
 
 router.get("/my-enrollments", verifyToken, async (req, res) => {
@@ -149,6 +248,7 @@ router.get("/my-enrollments", verifyToken, async (req, res) => {
       INNER JOIN courses c
         ON sc.course_id = c.course_id
       WHERE sc.user_id = ?
+      AND c.is_active = 1
       ORDER BY sc.academic_year DESC, sc.semester, c.course_code
       `,
       [userId]
@@ -175,7 +275,6 @@ router.get("/my-enrollments", verifyToken, async (req, res) => {
 router.post("/enroll", verifyToken, async (req, res) => {
   try {
     const userId = req.user.user_id;
-
     const { courseId, semester, academicYear } = req.body;
 
     if (!courseId || !semester || !academicYear) {
@@ -185,7 +284,6 @@ router.post("/enroll", verifyToken, async (req, res) => {
       });
     }
 
-    // Get student's department
     const [users] = await db.query(
       "SELECT department FROM users WHERE user_id = ?",
       [userId]
@@ -198,12 +296,12 @@ router.post("/enroll", verifyToken, async (req, res) => {
       });
     }
 
-    // Find selected course
     const [courses] = await db.query(
       `
       SELECT course_id, department
       FROM courses
       WHERE course_id = ?
+      AND is_active = 1
       `,
       [courseId]
     );
@@ -211,11 +309,10 @@ router.post("/enroll", verifyToken, async (req, res) => {
     if (courses.length === 0) {
       return res.status(404).json({
         success: false,
-        message: "Course not found.",
+        message: "Course not found or no longer available.",
       });
     }
 
-    // Restrict enrollment to student's own department
     const studentDepartment = users[0].department.trim().toLowerCase();
     const courseDepartment = courses[0].department.trim().toLowerCase();
 
@@ -226,7 +323,6 @@ router.post("/enroll", verifyToken, async (req, res) => {
       });
     }
 
-    // Check duplicate enrollment
     const [existing] = await db.query(
       `
       SELECT id
@@ -246,7 +342,6 @@ router.post("/enroll", verifyToken, async (req, res) => {
       });
     }
 
-    // Create enrollment
     await db.query(
       `
       INSERT INTO student_courses
@@ -271,7 +366,7 @@ router.post("/enroll", verifyToken, async (req, res) => {
 });
 
 // ======================================
-// DROP A COURSE
+// STUDENT DROPS THEIR OWN COURSE
 // ======================================
 
 router.delete("/enroll/:courseId", verifyToken, async (req, res) => {

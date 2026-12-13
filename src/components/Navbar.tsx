@@ -27,7 +27,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const role = String(user?.role || 'Student').trim().toLowerCase();
+  const role = String(user?.role || 'Student')
+    .trim()
+    .toLowerCase();
 
   const displayName = user?.name || user?.full_name || 'User';
   const firstName = displayName.split(' ')[0];
@@ -50,6 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     }`;
 
   // STUDENT NAVIGATION
+
   const studentLinks: NavItem[] = [
     { view: 'routine', label: 'Routine', icon: 'bi-calendar-week' },
     { view: 'assignments', label: 'Assignments', icon: 'bi-journal-check' },
@@ -64,6 +67,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   // TEACHER NAVIGATION
+
   const teacherLinks: NavItem[] = [
     { view: 'courses', label: 'Courses', icon: 'bi-book' },
     { view: 'routine', label: 'Routine', icon: 'bi-calendar-week' },
@@ -76,8 +80,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   // ADMIN NAVIGATION
+
   const adminLinks: NavItem[] = [
     { view: 'courses', label: 'Courses', icon: 'bi-book' },
+    {
+      view: 'admin-student-courses',
+      label: 'Student Course Management',
+      icon: 'bi-people',
+    },
     { view: 'assignments', label: 'Assignments', icon: 'bi-journal-check' },
     { view: 'attendance', label: 'Attendance', icon: 'bi-clipboard-check' },
     { view: 'materials', label: 'Study Materials', icon: 'bi-file-earmark-pdf' },
@@ -106,6 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="container-fluid max-w-7xl">
 
         {/* BRAND LOGO */}
+
         <button
           onClick={() => handleNavClick('landing')}
           className="navbar-brand d-flex align-items-center gap-2 border-0 bg-transparent p-0 text-start"
@@ -135,9 +146,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         </button>
 
         {/* HEADER ACTIONS */}
+
         <div className="d-flex align-items-center gap-2 order-lg-3">
 
           {/* DARK MODE */}
+
           <button
             onClick={() => setDarkMode((previous) => !previous)}
             className="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center border-0 shadow-none"
@@ -159,6 +172,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           {/* LOGGED-IN USER */}
+
           {user ? (
             <div className="dropdown">
               <button
@@ -283,7 +297,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 onClick={() => handleNavClick('login')}
                 className={`btn btn-link text-decoration-none fw-semibold rounded-pill px-3 py-2 ${
-                  currentView === 'login' ? 'text-primary fw-bold' : 'text-body'
+                  currentView === 'login'
+                    ? 'text-primary fw-bold'
+                    : 'text-body'
                 }`}
               >
                 Log In
@@ -299,6 +315,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {/* MOBILE MENU BUTTON */}
+
           <button
             onClick={() => setMobileMenuOpen((previous) => !previous)}
             className="navbar-toggler border-0 shadow-none p-2 rounded-circle d-lg-none"
@@ -315,6 +332,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* MAIN NAVIGATION */}
+
         <div
           className={`collapse navbar-collapse ${
             mobileMenuOpen ? 'show mt-3 p-3 rounded-4 glass-card' : ''
@@ -324,6 +342,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <ul className="navbar-nav mx-auto align-items-lg-center gap-1 gap-lg-1 fw-medium small">
 
             {/* HOME */}
+
             <li className="nav-item">
               <button
                 onClick={() => handleNavClick('landing')}
@@ -339,6 +358,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </li>
 
             {/* DASHBOARD */}
+
             {user && (
               <li className="nav-item">
                 <button
@@ -352,6 +372,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             {/* ROLE-SPECIFIC NAVIGATION */}
+
             {user &&
               navItems.map((item) => (
                 <li className="nav-item" key={item.view}>
@@ -366,6 +387,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               ))}
 
             {/* ABOUT */}
+
             <li className="nav-item">
               <button
                 onClick={() => handleNavClick('about')}
@@ -377,6 +399,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </li>
 
             {/* CONTACT */}
+
             <li className="nav-item">
               <button
                 onClick={() => handleNavClick('contact')}
@@ -389,6 +412,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </ul>
 
           {/* MOBILE LOGIN AND REGISTER */}
+
           {!user && (
             <div className="d-flex d-sm-none flex-column gap-2 mt-3 pt-3 border-top border-subtle">
               <button

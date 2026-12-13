@@ -1,5 +1,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+
 import {
   createLostAndFoundItem,
   deleteLostAndFoundItem,
@@ -23,13 +24,21 @@ const emptyForm: CreateLostAndFoundItem = {
 export const LostAndFoundPage: React.FC = () => {
   const [items, setItems] = useState<LostAndFoundItem[]>([]);
   const [form, setForm] = useState<CreateLostAndFoundItem>(emptyForm);
-  const [filterType, setFilterType] = useState<"All" | LostAndFoundType>("All");
-  const [filterStatus, setFilterStatus] = useState<"All" | LostAndFoundStatus>("Active");
+
+  const [filterType, setFilterType] =
+    useState<"All" | LostAndFoundType>("All");
+
+  const [filterStatus, setFilterStatus] =
+    useState<"All" | LostAndFoundStatus>("Active");
+
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [actionId, setActionId] = useState<number | null>(null);
+
+  const [actionId, setActionId] =
+    useState<number | string | null>(null);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -82,13 +91,24 @@ export const LostAndFoundPage: React.FC = () => {
     }));
   };
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
 
-    if (!form.itemName.trim() || !form.description.trim() ||
-        !form.location.trim() || !form.contactInfo.trim() ||
-        !form.itemDate) {
+    if (
+      !form.itemName.trim() ||
+      !form.description.trim() ||
+      !form.location.trim() ||
+      !form.contactInfo.trim() ||
+      !form.itemDate
+    ) {
       setError("Please complete all fields.");
+      return;
+    }
+
+    if (!token) {
+      setError("Please log in first.");
       return;
     }
 
@@ -127,6 +147,11 @@ export const LostAndFoundPage: React.FC = () => {
     item: LostAndFoundItem,
     status: LostAndFoundStatus
   ) => {
+    if (!token) {
+      setError("Please log in first.");
+      return;
+    }
+
     try {
       setActionId(item.id);
       setError("");
@@ -151,6 +176,11 @@ export const LostAndFoundPage: React.FC = () => {
   };
 
   const handleDelete = async (item: LostAndFoundItem) => {
+    if (!token) {
+      setError("Please log in first.");
+      return;
+    }
+
     const confirmed = window.confirm(
       `Are you sure you want to delete "${item.itemName}"?`
     );
@@ -176,11 +206,14 @@ export const LostAndFoundPage: React.FC = () => {
     }
   };
 
-  const counts = useMemo(() => ({
-    total: items.length,
-    lost: items.filter((item) => item.itemType === "Lost").length,
-    found: items.filter((item) => item.itemType === "Found").length,
-  }), [items]);
+  const counts = useMemo(
+    () => ({
+      total: items.length,
+      lost: items.filter((item) => item.itemType === "Lost").length,
+      found: items.filter((item) => item.itemType === "Found").length,
+    }),
+    [items]
+  );
 
   return (
     <div className="container py-4 py-md-5">
@@ -189,7 +222,9 @@ export const LostAndFoundPage: React.FC = () => {
           <div className="text-primary fw-semibold small mb-2">
             CAMPUS COMMUNITY
           </div>
+
           <h2 className="fw-bold mb-2">Lost &amp; Found</h2>
+
           <p className="text-muted mb-0">
             Help your campus community find lost belongings and return found items.
           </p>
@@ -211,6 +246,7 @@ export const LostAndFoundPage: React.FC = () => {
       {error && (
         <div className="alert alert-danger alert-dismissible">
           {error}
+
           <button
             type="button"
             className="btn-close"
@@ -222,6 +258,7 @@ export const LostAndFoundPage: React.FC = () => {
       {success && (
         <div className="alert alert-success alert-dismissible">
           {success}
+
           <button
             type="button"
             className="btn-close"
@@ -266,7 +303,10 @@ export const LostAndFoundPage: React.FC = () => {
 
             <form onSubmit={handleSubmit}>
               <div className="mb-3">
-                <label className="form-label fw-semibold">Listing Type</label>
+                <label className="form-label fw-semibold">
+                  Listing Type
+                </label>
+
                 <div className="d-flex gap-3">
                   {(["Lost", "Found"] as LostAndFoundType[]).map((type) => (
                     <button
@@ -289,7 +329,10 @@ export const LostAndFoundPage: React.FC = () => {
 
               <div className="row g-3">
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold">Item Name</label>
+                  <label className="form-label fw-semibold">
+                    Item Name
+                  </label>
+
                   <input
                     className="form-control"
                     maxLength={150}
@@ -301,7 +344,10 @@ export const LostAndFoundPage: React.FC = () => {
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold">Location</label>
+                  <label className="form-label fw-semibold">
+                    Location
+                  </label>
+
                   <input
                     className="form-control"
                     maxLength={255}
@@ -316,6 +362,7 @@ export const LostAndFoundPage: React.FC = () => {
                   <label className="form-label fw-semibold">
                     Lost / Found Date
                   </label>
+
                   <input
                     type="date"
                     className="form-control"
@@ -330,6 +377,7 @@ export const LostAndFoundPage: React.FC = () => {
                   <label className="form-label fw-semibold">
                     Contact Information
                   </label>
+
                   <input
                     className="form-control"
                     maxLength={150}
@@ -341,7 +389,10 @@ export const LostAndFoundPage: React.FC = () => {
                 </div>
 
                 <div className="col-12">
-                  <label className="form-label fw-semibold">Description</label>
+                  <label className="form-label fw-semibold">
+                    Description
+                  </label>
+
                   <textarea
                     className="form-control"
                     rows={4}
@@ -384,6 +435,7 @@ export const LostAndFoundPage: React.FC = () => {
                 <span className="input-group-text bg-transparent">
                   <i className="bi bi-search" />
                 </span>
+
                 <input
                   className="form-control"
                   value={search}
@@ -480,6 +532,7 @@ export const LostAndFoundPage: React.FC = () => {
                   </div>
 
                   <h5 className="fw-bold mb-2">{item.itemName}</h5>
+
                   <p className="text-muted small mb-3">
                     {item.description}
                   </p>
@@ -505,7 +558,9 @@ export const LostAndFoundPage: React.FC = () => {
                         <button
                           className="btn btn-sm btn-outline-success rounded-pill"
                           disabled={actionId === item.id}
-                          onClick={() => handleStatusChange(item, "Resolved")}
+                          onClick={() =>
+                            handleStatusChange(item, "Resolved")
+                          }
                         >
                           Mark Resolved
                         </button>
@@ -513,7 +568,9 @@ export const LostAndFoundPage: React.FC = () => {
                         <button
                           className="btn btn-sm btn-outline-primary rounded-pill"
                           disabled={actionId === item.id}
-                          onClick={() => handleStatusChange(item, "Active")}
+                          onClick={() =>
+                            handleStatusChange(item, "Active")
+                          }
                         >
                           Reactivate
                         </button>

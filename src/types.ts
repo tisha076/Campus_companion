@@ -17,82 +17,97 @@ export type PageView =
   | 'announcements'
   | 'events'
   | 'profile'
+  | 'admin-student-courses'
   | 'about'
   | 'contact';
 
 export interface UserProfile {
   id?: number;
   user_id?: number;
-  full_name: string;
-  name?: string;
+  full_name?: string;
+  name: string;
   email: string;
   role?: string;
-  studentId?: string;
-  major?: string;
+  studentId: string;
+  major: string;
   department?: string;
-  year?: string;
-  gpa?: number;
-  avatarUrl?: string;
-  creditsEarned?: number;
+  year: string;
+  gpa: number;
+  avatarUrl: string;
+  creditsEarned: number;
   [key: string]: any;
 }
 
 export interface Course {
-  id?: number | string;
-  course_id?: number;
-  courseCode?: string;
-  course_code?: string;
-  code?: string;
-  title?: string;
-  courseTitle?: string;
-  course_name?: string;
-  name?: string;
-  credits?: number;
-  instructor?: string;
-  teacher?: string;
-  description?: string;
-  [key: string]: any;
+  id: string;
+  code: string;
+  title: string;
+  instructor: string;
+  schedule: string;
+  room: string;
+  credits: number;
+  grade: string;
+  progress: number;
+  color: string;
 }
 
 export interface ScheduleItem {
-  id?: number | string;
-  courseCode?: string;
-  courseTitle?: string;
-  course_code?: string;
-  course_name?: string;
-  day?: string;
-  dayOfWeek?: string;
-  startTime?: string;
-  endTime?: string;
-  start_time?: string;
-  end_time?: string;
-  time?: string;
-  room?: string;
-  location?: string;
-  [key: string]: any;
+  id: string;
+  courseCode: string;
+  title: string;
+  time: string;
+  day: string;
+  room: string;
+  instructor: string;
+  type: string;
 }
 
 export interface Assignment {
-  id?: number | string;
-  assignment_id?: number;
-  title?: string;
-  description?: string;
-  courseCode?: string;
-  course_code?: string;
-  dueDate?: string;
-  due_date?: string;
-  status?: string;
-  completed?: boolean;
-  [key: string]: any;
+  id: string;
+  title: string;
+  courseCode: string;
+  dueDate: string;
+  dueTime: string;
+  status: 'Pending' | 'Completed' | 'In Progress';
+  priority: string;
 }
 
 export interface Announcement {
-  id?: number | string;
-  announcement_id?: number;
-  title?: string;
-  content?: string;
-  message?: string;
-  date?: string;
-  created_at?: string;
+  id: string;
+  title: string;
+  category: string;
+  date: string;
+  summary: string;
+  author: string;
+}
+
+export interface NoteItem {
+  id: string | number;
+  title: string;
+  courseCode: string;
+  category: 'Lecture Note' | 'Exam Prep' | 'Project' | 'General';
+  content: string;
+  date: string;
+  [key: string]: any;
+}
+
+export interface Testimonial {
+  [key: string]: any;
+}
+
+export interface Feature {
+  [key: string]: any;
+}
+
+export interface StatItem {
+  [key: string]: any;
+}
+
+export interface AttendanceRecord {
+  id: string | number;
+  courseCode: string;
+  courseTitle: string;
+  attendedClasses: number;
+  totalClasses: number;
   [key: string]: any;
 }

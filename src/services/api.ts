@@ -1,22 +1,28 @@
 
 import axios from "axios";
 
+// ======================================
+// API CONFIGURATION
+// ======================================
+
 const API = axios.create({
   baseURL:
     import.meta.env.VITE_API_URL ||
     "http://localhost:5000/api",
 });
 
-const authHeaders = (token: string) => ({
-  headers: {
-    Authorization: `Bearer ${token}`,
-  },
-});
-
-const getToken = () =>
+const getToken = (): string =>
   localStorage.getItem("token") ||
   sessionStorage.getItem("token") ||
   "";
+
+const authHeaders = (token?: string) => ({
+  headers: {
+    Authorization: `Bearer ${token || getToken()}`,
+  },
+});
+
+export default API;
 
 // ======================================
 // AUTHENTICATION
@@ -77,7 +83,11 @@ export const loginUser = async (
 };
 
 export const getCurrentUser = async (token: string) => {
-  const response = await API.get("/auth/me", authHeaders(token));
+  const response = await API.get(
+    "/auth/me",
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
@@ -86,7 +96,11 @@ export const getCurrentUser = async (token: string) => {
 // ======================================
 
 export const getDashboardData = async (token: string) => {
-  const response = await API.get("/dashboard", authHeaders(token));
+  const response = await API.get(
+    "/dashboard",
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
@@ -119,7 +133,11 @@ export interface PersonalAssignment {
 }
 
 export const getPersonalAssignments = async (token: string) => {
-  const response = await API.get("/assignments", authHeaders(token));
+  const response = await API.get(
+    "/assignments",
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
@@ -173,7 +191,11 @@ export const deletePersonalAssignment = async (
 // ======================================
 
 export const getAttendanceData = async (token: string) => {
-  const response = await API.get("/attendance", authHeaders(token));
+  const response = await API.get(
+    "/attendance",
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
@@ -250,11 +272,15 @@ export const getAdminAttendanceData = async (token: string) => {
 };
 
 // ======================================
-// CGPA CALCULATOR
+// CGPA
 // ======================================
 
 export const getCgpaResults = async (token: string) => {
-  const response = await API.get("/cgpa", authHeaders(token));
+  const response = await API.get(
+    "/cgpa",
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
@@ -271,7 +297,12 @@ export const saveCgpaResults = async (
   },
   token: string
 ) => {
-  const response = await API.post("/cgpa", data, authHeaders(token));
+  const response = await API.post(
+    "/cgpa",
+    data,
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
@@ -292,7 +323,11 @@ export const deleteCgpaResults = async (
 // ======================================
 
 export const getStudyNotes = async (token: string) => {
-  const response = await API.get("/notes", authHeaders(token));
+  const response = await API.get(
+    "/notes",
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
@@ -339,10 +374,10 @@ export const getAnnouncements = async (token: string) => {
   return response.data;
 };
 
-export const createAnnouncement = async (...args: any[]) => {
-  const token = args[args.length - 1] || getToken();
-  const data = args[0];
-
+export const createAnnouncement = async (
+  data: any,
+  token: string = getToken()
+) => {
   const response = await API.post(
     "/announcements",
     data,
@@ -352,11 +387,11 @@ export const createAnnouncement = async (...args: any[]) => {
   return response.data;
 };
 
-export const updateAnnouncement = async (...args: any[]) => {
-  const token = args[args.length - 1] || getToken();
-  const id = args[0];
-  const data = args[1];
-
+export const updateAnnouncement = async (
+  id: number | string,
+  data: any,
+  token: string = getToken()
+) => {
   const response = await API.put(
     `/announcements/${id}`,
     data,
@@ -366,10 +401,10 @@ export const updateAnnouncement = async (...args: any[]) => {
   return response.data;
 };
 
-export const deleteAnnouncement = async (...args: any[]) => {
-  const token = args[args.length - 1] || getToken();
-  const id = args[0];
-
+export const deleteAnnouncement = async (
+  id: number | string,
+  token: string = getToken()
+) => {
   const response = await API.delete(
     `/announcements/${id}`,
     authHeaders(token)
@@ -399,7 +434,11 @@ export type CreateCampusEvent = Omit<
 >;
 
 export const getCampusEvents = async (token: string) => {
-  const response = await API.get("/events", authHeaders(token));
+  const response = await API.get(
+    "/events",
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
@@ -416,11 +455,11 @@ export const createCampusEvent = async (
   return response.data;
 };
 
-export const updateCampusEvent = async (...args: any[]) => {
-  const token = args[args.length - 1] || getToken();
-  const id = args[0];
-  const data = args[1];
-
+export const updateCampusEvent = async (
+  id: number | string,
+  data: Partial<CampusEvent>,
+  token: string = getToken()
+) => {
   const response = await API.put(
     `/events/${id}`,
     data,
@@ -430,10 +469,10 @@ export const updateCampusEvent = async (...args: any[]) => {
   return response.data;
 };
 
-export const deleteCampusEvent = async (...args: any[]) => {
-  const token = args[args.length - 1] || getToken();
-  const id = args[0];
-
+export const deleteCampusEvent = async (
+  id: number | string,
+  token: string = getToken()
+) => {
   const response = await API.delete(
     `/events/${id}`,
     authHeaders(token)
@@ -443,7 +482,7 @@ export const deleteCampusEvent = async (...args: any[]) => {
 };
 
 // ======================================
-// STUDENT FEEDBACK
+// FEEDBACK
 // ======================================
 
 export type FeedbackCategory =
@@ -463,14 +502,18 @@ export interface StudentFeedback {
 }
 
 export const getStudentFeedback = async (token: string) => {
-  const response = await API.get("/feedback", authHeaders(token));
+  const response = await API.get(
+    "/feedback",
+    authHeaders(token)
+  );
+
   return response.data;
 };
 
-export const submitStudentFeedback = async (...args: any[]) => {
-  const token = args[args.length - 1] || getToken();
-  const data = args[0];
-
+export const submitStudentFeedback = async (
+  data: any,
+  token: string = getToken()
+) => {
   const response = await API.post(
     "/feedback",
     data,
@@ -480,10 +523,10 @@ export const submitStudentFeedback = async (...args: any[]) => {
   return response.data;
 };
 
-export const deleteStudentFeedback = async (...args: any[]) => {
-  const token = args[args.length - 1] || getToken();
-  const id = args[0];
-
+export const deleteStudentFeedback = async (
+  id: number | string,
+  token: string = getToken()
+) => {
   const response = await API.delete(
     `/feedback/${id}`,
     authHeaders(token)
@@ -497,7 +540,6 @@ export const deleteStudentFeedback = async (...args: any[]) => {
 // ======================================
 
 export type LostAndFoundType = "Lost" | "Found";
-
 export type LostAndFoundStatus = "Active" | "Resolved";
 
 export interface CreateLostAndFoundItem {
@@ -527,10 +569,13 @@ export const getLostAndFoundItems = async (
   token: string,
   filters: LostAndFoundFilters = {}
 ) => {
-  const response = await API.get("/lost-and-found", {
-    ...authHeaders(token),
-    params: filters,
-  });
+  const response = await API.get(
+    "/lost-and-found",
+    {
+      ...authHeaders(token),
+      params: filters,
+    }
+  );
 
   return response.data;
 };
@@ -690,7 +735,64 @@ export const dropCourse = async (
 };
 
 // ======================================
-// DEFAULT EXPORT
+// ADMIN: STUDENT COURSE MANAGEMENT
 // ======================================
 
-export default API;
+export interface AdminStudent {
+  user_id: number;
+  full_name: string;
+  email: string;
+  student_id: string | null;
+  department: string | null;
+}
+
+export interface AdminStudentEnrollment {
+  id: number;
+  user_id: number;
+  course_id: number;
+  course_code: string;
+  course_name: string;
+  credit_hours: number;
+  semester?: string;
+  academic_year?: string;
+}
+
+export const searchAdminStudents = async (
+  search: string,
+  token: string = getToken()
+) => {
+  const response = await API.get(
+    "/admin/student-courses/students",
+    {
+      ...authHeaders(token),
+      params: { search },
+    }
+  );
+
+  return response.data;
+};
+
+export const getAdminStudentCourses = async (
+  studentId: number | string,
+  token: string = getToken()
+) => {
+  const response = await API.get(
+    `/admin/student-courses/students/${studentId}/courses`,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
+
+export const removeAdminStudentEnrollment = async (
+  studentId: number | string,
+  enrollmentId: number | string,
+  token: string = getToken()
+) => {
+  const response = await API.delete(
+    `/admin/student-courses/students/${studentId}/enrollments/${enrollmentId}`,
+    authHeaders(token)
+  );
+
+  return response.data;
+};
