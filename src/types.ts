@@ -6,6 +6,7 @@ export type PageView =
   | 'register'
   | 'dashboard'
   | 'courses'
+  | 'my-courses'
   | 'routine'
   | 'assignments'
   | 'attendance'

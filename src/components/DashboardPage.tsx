@@ -11,6 +11,7 @@ import {
 
 import {
   getDashboardData,
+  getMyEnrollments,
   updateAssignmentStatus,
   getAttendanceData,
 } from '../services/api';
@@ -246,22 +247,61 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           );
         }
 
-        const data: DashboardResponse =
-          await getDashboardData(token);
+        // Load dashboard widgets and the student's own enrollments separately.
+        // The dedicated enrollment endpoint returns { success, enrollments }.
+        const [dashboardResult, enrollmentResult] = await Promise.allSettled([
+          getDashboardData(token),
+          getMyEnrollments(token),
+        ]);
 
         if (!active) return;
 
+        // Do not let a failure in the dashboard summary hide courses when
+        // the dedicated enrollment request succeeds (or vice versa).
+        const data: DashboardResponse =
+          dashboardResult.status === 'fulfilled'
+            ? dashboardResult.value
+            : { courses: [], assignments: [], announcements: [], schedule: [] };
+
+        const enrollmentResponse =
+          enrollmentResult.status === 'fulfilled'
+            ? enrollmentResult.value
+            : null;
+
+        const dedicatedEnrollmentRows = Array.isArray(enrollmentResponse?.enrollments)
+          ? enrollmentResponse.enrollments
+          : Array.isArray(enrollmentResponse?.courses)
+            ? enrollmentResponse.courses
+            : [];
+
+        // The dedicated endpoint filters inactive courses. If it returns no
+        // rows, use the dashboard query as a fallback so existing enrollments
+        // are not hidden merely because a course was marked inactive.
+        const enrollmentRows =
+          dedicatedEnrollmentRows.length > 0
+            ? dedicatedEnrollmentRows
+            : Array.isArray(data?.courses)
+              ? data.courses
+              : [];
+
+        if (
+          dashboardResult.status === 'rejected' &&
+          enrollmentResult.status === 'rejected'
+        ) {
+          throw dashboardResult.reason || enrollmentResult.reason;
+        }
+
         setCourses(
-          (data.courses || []).map((course, index) => ({
-            id: String(course.course_id ?? index),
-            code: course.course_code || '',
-            title: course.course_name || 'Untitled Course',
-            instructor: 'Not assigned',
-            schedule: '',
-            room: 'Not assigned',
-            credits: Number(course.credit_hours || 0),
-            grade: '—',
-            progress: 0,
+          enrollmentRows.map((course: any, index: number) => ({
+            id: String(course.course_id ?? course.id ?? index),
+            code: course.course_code || course.code || '',
+            title: course.course_name || course.title || 'Untitled Course',
+            instructor: course.instructor || 'Not assigned',
+            schedule: course.schedule || '',
+            room: course.room || 'Not assigned',
+            credits: Number(course.credit_hours ?? course.credits ?? 0),
+            grade: course.grade || '—',
+            progress: Number(course.progress || 0),
             color: courseColors[index % courseColors.length],
           }))
         );

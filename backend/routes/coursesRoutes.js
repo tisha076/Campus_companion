@@ -9,7 +9,7 @@ import {
 const router = express.Router();
 
 // ======================================
-// GET ACTIVE COURSES (STUDENTS)
+// GET ACTIVE COURSES
 // ======================================
 
 router.get("/", verifyToken, async (req, res) => {
@@ -17,12 +17,8 @@ router.get("/", verifyToken, async (req, res) => {
     const { department, search } = req.query;
 
     let sql = `
-      SELECT
-        course_id,
-        course_code,
-        course_name,
-        department,
-        credit_hours
+      SELECT course_id, course_code, course_name,
+             department, credit_hours
       FROM courses
       WHERE is_active = 1
     `;
@@ -67,7 +63,6 @@ router.get("/", verifyToken, async (req, res) => {
 
 // ======================================
 // GET ALL COURSES (ADMIN)
-// Includes inactive courses
 // ======================================
 
 router.get(
@@ -77,13 +72,8 @@ router.get(
   async (req, res) => {
     try {
       const [courses] = await db.query(`
-        SELECT
-          course_id,
-          course_code,
-          course_name,
-          department,
-          credit_hours,
-          is_active
+        SELECT course_id, course_code, course_name,
+               department, credit_hours, is_active
         FROM courses
         ORDER BY department, course_code
       `);
@@ -162,7 +152,7 @@ router.delete(
 );
 
 // ======================================
-// GET ALL ACTIVE DEPARTMENTS
+// GET ACTIVE DEPARTMENTS
 // ======================================
 
 router.get("/departments", verifyToken, async (req, res) => {
@@ -225,14 +215,46 @@ router.get("/my-department", verifyToken, async (req, res) => {
 });
 
 // ======================================
-// GET STUDENT'S ACTIVE ENROLLED COURSES
+// GET LOGGED-IN STUDENT'S ENROLLED COURSES
 // ======================================
 
 router.get("/my-enrollments", verifyToken, async (req, res) => {
   try {
-    const userId = req.user.user_id;
+    console.log("\n========== MY ENROLLMENTS DEBUG ==========");
+    console.log("Authenticated user:", req.user);
 
-    const [enrollments] = await db.query(
+    const userId = req.user?.user_id;
+
+    console.log("User ID used for query:", userId);
+
+    if (!userId) {
+      console.error("User ID is missing from authentication token.");
+
+      return res.status(401).json({
+        success: false,
+        message: "Unable to identify the logged-in user.",
+      });
+    }
+
+    // Check whether this user exists.
+    const [users] = await db.query(
+      "SELECT user_id, full_name, department FROM users WHERE user_id = ?",
+      [userId]
+    );
+
+    console.log("Matching user records:", users);
+
+    if (users.length === 0) {
+      console.error("No user found for user ID:", userId);
+
+      return res.status(404).json({
+        success: false,
+        message: "Student account not found.",
+      });
+    }
+
+    // Check all enrollment records for this user.
+    const [allEnrollments] = await db.query(
       `
       SELECT
         sc.id,
@@ -243,16 +265,27 @@ router.get("/my-enrollments", verifyToken, async (req, res) => {
         c.course_code,
         c.course_name,
         c.department,
-        c.credit_hours
+        c.credit_hours,
+        c.is_active
       FROM student_courses sc
-      INNER JOIN courses c
+      LEFT JOIN courses c
         ON sc.course_id = c.course_id
       WHERE sc.user_id = ?
-      AND c.is_active = 1
-      ORDER BY sc.academic_year DESC, sc.semester, c.course_code
+      ORDER BY sc.academic_year DESC, sc.semester
       `,
       [userId]
     );
+
+    console.log("Total enrollment records:", allEnrollments.length);
+    console.log("Enrollment records:", allEnrollments);
+
+    // Only return courses that are currently active.
+    const enrollments = allEnrollments.filter(
+      (course) => Number(course.is_active) === 1
+    );
+
+    console.log("Active enrolled courses:", enrollments.length);
+    console.log("==========================================\n");
 
     return res.status(200).json({
       success: true,

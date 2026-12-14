@@ -15,6 +15,7 @@ import { LoginPage } from './components/LoginPage';
 import RegisterPage from './components/RegisterPage';
 import { DashboardPage } from './components/DashboardPage';
 import CoursesPage from './components/CoursesPage';
+import MyCoursesPage from './components/MyCoursesPage';
 import { RoutinePage } from './components/RoutinePage';
 import { AssignmentsPage } from './components/AssignmentsPage';
 import { AttendancePage } from './components/AttendancePage';
@@ -47,6 +48,7 @@ const App: React.FC = () => {
     return localStorage.getItem('darkMode') === 'true';
   });
 
+  // APPLY DARK MODE
   useEffect(() => {
     const theme = darkMode ? 'dark' : 'light';
 
@@ -80,11 +82,14 @@ const App: React.FC = () => {
         if (account?.full_name) {
           const restoredUser: UserProfile = {
             ...initialUserProfile,
+            id: account.user_id || account.id,
+            user_id: account.user_id || account.id,
             name: account.full_name,
             full_name: account.full_name,
             email: account.email || '',
             studentId: String(account.student_id || ''),
             major: account.department || '',
+            department: account.department || '',
             role: account.role || 'Student',
           };
 
@@ -99,16 +104,19 @@ const App: React.FC = () => {
     restoreSession();
   }, []);
 
+  // LOGIN SUCCESS
   const handleLoginSuccess = (loggedInUser: UserProfile) => {
     setUser(loggedInUser);
     setCurrentView('dashboard');
   };
 
+  // REGISTRATION SUCCESS
   const handleRegisterSuccess = (registeredUser: UserProfile) => {
     setUser(registeredUser);
     setCurrentView('dashboard');
   };
 
+  // LOGOUT
   const handleLogout = () => {
     localStorage.removeItem('token');
     sessionStorage.removeItem('token');
@@ -117,7 +125,10 @@ const App: React.FC = () => {
     setCurrentView('landing');
   };
 
+  // NAVIGATION
   const handleNavigate = (view: PageView) => {
+    console.log('NAVIGATION CLICKED:', view);
+
     setCurrentView(view);
 
     window.scrollTo({
@@ -130,7 +141,7 @@ const App: React.FC = () => {
     currentView === 'landing' || currentView === 'home';
 
   const isAdmin =
-    String(user?.role || '').toLowerCase() === 'admin';
+    String(user?.role || '').trim().toLowerCase() === 'admin';
 
   return (
     <div className={darkMode ? 'app dark-mode' : 'app'}>
@@ -144,6 +155,7 @@ const App: React.FC = () => {
       />
 
       <main>
+        {/* LANDING PAGE */}
         {isLandingPage && (
           <>
             <HeroSection onNavigate={handleNavigate} />
@@ -153,6 +165,7 @@ const App: React.FC = () => {
           </>
         )}
 
+        {/* LOGIN */}
         {currentView === 'login' && (
           <LoginPage
             onLoginSuccess={handleLoginSuccess}
@@ -160,6 +173,7 @@ const App: React.FC = () => {
           />
         )}
 
+        {/* REGISTER */}
         {currentView === 'register' && (
           <RegisterPage
             onRegisterSuccess={handleRegisterSuccess}
@@ -167,66 +181,109 @@ const App: React.FC = () => {
           />
         )}
 
+        {/* DASHBOARD */}
         {currentView === 'dashboard' && user && (
-          <DashboardPage user={user} onNavigate={handleNavigate} />
+          <DashboardPage
+            user={user}
+            onNavigate={handleNavigate}
+          />
         )}
 
+        {/* GENERAL COURSES */}
         {currentView === 'courses' && user && (
-          <Courses user={user} onNavigate={handleNavigate} />
+          <Courses
+            user={user}
+            onNavigate={handleNavigate}
+          />
         )}
 
+        {/* STUDENT ENROLLED COURSES */}
+        {currentView === 'my-courses' && user && (
+          <MyCoursesPage />
+        )}
+
+        {/* ROUTINE */}
         {currentView === 'routine' && user && (
-          <Routine user={user} onNavigate={handleNavigate} />
+          <Routine
+            user={user}
+            onNavigate={handleNavigate}
+          />
         )}
 
+        {/* ASSIGNMENTS */}
         {currentView === 'assignments' && user && (
-          <Assignments user={user} onNavigate={handleNavigate} />
+          <Assignments
+            user={user}
+            onNavigate={handleNavigate}
+          />
         )}
 
+        {/* ATTENDANCE */}
         {currentView === 'attendance' && user && (
           <AttendancePage user={user} />
         )}
 
+        {/* CGPA */}
         {currentView === 'cgpa' && user && (
-          <Cgpa user={user} onNavigate={handleNavigate} />
+          <Cgpa
+            user={user}
+            onNavigate={handleNavigate}
+          />
         )}
 
+        {/* NOTES */}
         {currentView === 'notes' && user && (
-          <Notes user={user} onNavigate={handleNavigate} />
+          <Notes
+            user={user}
+            onNavigate={handleNavigate}
+          />
         )}
 
+        {/* STUDY MATERIALS */}
         {currentView === 'materials' && user && (
           <MaterialsPage />
         )}
 
+        {/* FEEDBACK */}
         {currentView === 'feedback' && user && (
           <FeedbackPage />
         )}
 
+        {/* LOST AND FOUND */}
         {currentView === 'lost-and-found' && user && (
           <LostAndFoundPage />
         )}
 
+        {/* ADMIN STUDENT COURSE MANAGEMENT */}
         {currentView === 'admin-student-courses' && user && isAdmin && (
           <AdminStudentCoursesPage />
         )}
 
+        {/* ANNOUNCEMENTS */}
         {currentView === 'announcements' && user && (
           <AnnouncementsPage user={user} />
         )}
 
+        {/* EVENTS */}
         {currentView === 'events' && user && (
           <EventsPage user={user} />
         )}
 
+        {/* PROFILE */}
         {currentView === 'profile' && user && (
-          <Profile user={user} onNavigate={handleNavigate} />
+          <Profile
+            user={user}
+            onNavigate={handleNavigate}
+          />
         )}
 
+        {/* ABOUT */}
         {currentView === 'about' && <About />}
 
+        {/* CONTACT */}
         {currentView === 'contact' && <Contact />}
-
+        
+        {/* AUTHENTICATION CHECK */}
         {!user &&
           !isLandingPage &&
           currentView !== 'login' &&
