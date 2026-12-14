@@ -17,7 +17,7 @@ interface NavItem {
   icon: string;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({
+const Navbar: React.FC<NavbarProps> = ({
   currentView,
   setCurrentView,
   darkMode,
@@ -27,9 +27,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const role = String(user?.role || 'Student')
+  const role = String(user?.role || 'student')
     .trim()
     .toLowerCase();
+
+  const isStudent = role === 'student';
+  const isTeacher = role === 'teacher';
+  const isAdmin = role === 'admin';
 
   const displayName = user?.name || user?.full_name || 'User';
   const firstName = displayName.split(' ')[0];
@@ -51,72 +55,201 @@ export const Navbar: React.FC<NavbarProps> = ({
         : 'text-body-secondary'
     }`;
 
+  // ======================================
   // STUDENT NAVIGATION
+  // ======================================
 
   const studentLinks: NavItem[] = [
-    { view: 'routine', label: 'Routine', icon: 'bi-calendar-week' },
-    { view: 'assignments', label: 'Assignments', icon: 'bi-journal-check' },
-    { view: 'attendance', label: 'Attendance', icon: 'bi-clipboard-check' },
-    { view: 'cgpa', label: 'CGPA', icon: 'bi-calculator' },
-    { view: 'notes', label: 'Notes', icon: 'bi-journal-text' },
-    { view: 'materials', label: 'Study Materials', icon: 'bi-file-earmark-pdf' },
-    { view: 'announcements', label: 'Announcements', icon: 'bi-megaphone' },
-    { view: 'events', label: 'Campus Events', icon: 'bi-calendar-event' },
-    { view: 'feedback', label: 'Feedback', icon: 'bi-chat-square-text' },
-    { view: 'lost-and-found', label: 'Lost & Found', icon: 'bi-search' },
+    {
+      view: 'my-courses',
+      label: 'My Enrolled Courses',
+      icon: 'bi-book-half',
+    },
+    {
+      view: 'routine',
+      label: 'Routine',
+      icon: 'bi-calendar-week',
+    },
+    {
+      view: 'assignments',
+      label: 'Assignments',
+      icon: 'bi-journal-check',
+    },
+    {
+      view: 'attendance',
+      label: 'Attendance',
+      icon: 'bi-clipboard-check',
+    },
+    {
+      view: 'cgpa',
+      label: 'CGPA',
+      icon: 'bi-calculator',
+    },
+    {
+      view: 'notes',
+      label: 'Notes',
+      icon: 'bi-journal-text',
+    },
+    {
+      view: 'materials',
+      label: 'Study Materials',
+      icon: 'bi-file-earmark-pdf',
+    },
+    {
+      view: 'announcements',
+      label: 'Announcements',
+      icon: 'bi-megaphone',
+    },
+    {
+      view: 'events',
+      label: 'Campus Events',
+      icon: 'bi-calendar-event',
+    },
+    {
+      view: 'feedback',
+      label: 'Feedback',
+      icon: 'bi-chat-square-text',
+    },
+    {
+      view: 'lost-and-found',
+      label: 'Lost & Found',
+      icon: 'bi-search',
+    },
   ];
 
+  // ======================================
   // TEACHER NAVIGATION
+  // ======================================
 
   const teacherLinks: NavItem[] = [
-    { view: 'courses', label: 'Courses', icon: 'bi-book' },
-    { view: 'routine', label: 'Routine', icon: 'bi-calendar-week' },
-    { view: 'assignments', label: 'Assignments', icon: 'bi-journal-check' },
-    { view: 'attendance', label: 'Attendance', icon: 'bi-clipboard-check' },
-    { view: 'materials', label: 'Study Materials', icon: 'bi-file-earmark-pdf' },
-    { view: 'announcements', label: 'Announcements', icon: 'bi-megaphone' },
-    { view: 'events', label: 'Campus Events', icon: 'bi-calendar-event' },
-    { view: 'feedback', label: 'Feedback', icon: 'bi-chat-square-text' },
+    {
+      view: 'courses',
+      label: 'Courses',
+      icon: 'bi-book',
+    },
+    {
+      view: 'routine',
+      label: 'Routine',
+      icon: 'bi-calendar-week',
+    },
+    {
+      view: 'assignments',
+      label: 'Assignments',
+      icon: 'bi-journal-check',
+    },
+    {
+      view: 'attendance',
+      label: 'Attendance',
+      icon: 'bi-clipboard-check',
+    },
+    {
+      view: 'materials',
+      label: 'Study Materials',
+      icon: 'bi-file-earmark-pdf',
+    },
+    {
+      view: 'announcements',
+      label: 'Announcements',
+      icon: 'bi-megaphone',
+    },
+    {
+      view: 'events',
+      label: 'Campus Events',
+      icon: 'bi-calendar-event',
+    },
+    {
+      view: 'feedback',
+      label: 'Feedback',
+      icon: 'bi-chat-square-text',
+    },
   ];
 
+  // ======================================
   // ADMIN NAVIGATION
+  // ======================================
 
   const adminLinks: NavItem[] = [
-    { view: 'courses', label: 'Courses', icon: 'bi-book' },
+    {
+      view: 'courses',
+      label: 'Courses',
+      icon: 'bi-book',
+    },
     {
       view: 'admin-student-courses',
       label: 'Student Course Management',
       icon: 'bi-people',
     },
-    { view: 'assignments', label: 'Assignments', icon: 'bi-journal-check' },
-    { view: 'attendance', label: 'Attendance', icon: 'bi-clipboard-check' },
-    { view: 'materials', label: 'Study Materials', icon: 'bi-file-earmark-pdf' },
-    { view: 'announcements', label: 'Announcements', icon: 'bi-megaphone' },
-    { view: 'events', label: 'Campus Events', icon: 'bi-calendar-event' },
-    { view: 'feedback', label: 'Feedback', icon: 'bi-chat-square-text' },
-    { view: 'lost-and-found', label: 'Lost & Found', icon: 'bi-search' },
+    {
+      view: 'assignments',
+      label: 'Assignments',
+      icon: 'bi-journal-check',
+    },
+    {
+      view: 'attendance',
+      label: 'Attendance',
+      icon: 'bi-clipboard-check',
+    },
+    {
+      view: 'materials',
+      label: 'Study Materials',
+      icon: 'bi-file-earmark-pdf',
+    },
+    {
+      view: 'announcements',
+      label: 'Announcements',
+      icon: 'bi-megaphone',
+    },
+    {
+      view: 'events',
+      label: 'Campus Events',
+      icon: 'bi-calendar-event',
+    },
+    {
+      view: 'feedback',
+      label: 'Feedback',
+      icon: 'bi-chat-square-text',
+    },
+    {
+      view: 'lost-and-found',
+      label: 'Lost & Found',
+      icon: 'bi-search',
+    },
   ];
 
-  const navItems =
-    role === 'teacher'
-      ? teacherLinks
-      : role === 'admin'
-        ? adminLinks
-        : studentLinks;
+  // ======================================
+  // SELECT NAVIGATION BY ROLE
+  // ======================================
 
-  const portalLabel =
-    role === 'teacher'
+  const navItems = isAdmin
+    ? adminLinks
+    : isTeacher
+      ? teacherLinks
+      : studentLinks;
+
+  const portalLabel = isAdmin
+    ? 'ADMIN PORTAL'
+    : isTeacher
       ? 'TEACHER PORTAL'
-      : role === 'admin'
-        ? 'ADMIN PORTAL'
-        : 'STUDENT PORTAL';
+      : 'STUDENT PORTAL';
+
+  console.log('NAVBAR DEBUG:', {
+    userRole: user?.role,
+    normalizedRole: role,
+    selectedNavigation: isAdmin
+      ? 'adminLinks'
+      : isTeacher
+        ? 'teacherLinks'
+        : 'studentLinks',
+    studentCoursesIncluded: studentLinks.some(
+      (item) => item.view === 'my-courses'
+    ),
+  });
 
   return (
     <nav className="navbar navbar-expand-lg sticky-top glass-nav py-2 px-3 px-md-4">
       <div className="container-fluid max-w-7xl">
 
         {/* BRAND LOGO */}
-
         <button
           onClick={() => handleNavClick('landing')}
           className="navbar-brand d-flex align-items-center gap-2 border-0 bg-transparent p-0 text-start"
@@ -146,11 +279,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </button>
 
         {/* HEADER ACTIONS */}
-
         <div className="d-flex align-items-center gap-2 order-lg-3">
 
           {/* DARK MODE */}
-
           <button
             onClick={() => setDarkMode((previous) => !previous)}
             className="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center border-0 shadow-none"
@@ -171,8 +302,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             ></i>
           </button>
 
-          {/* LOGGED-IN USER */}
-
+          {/* USER PROFILE */}
           {user ? (
             <div className="dropdown">
               <button
@@ -213,7 +343,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               <ul className="dropdown-menu dropdown-menu-end glass-modal shadow-lg border-0 rounded-4 p-2 mt-2">
                 <li className="px-3 py-2 border-bottom border-subtle">
-                  <div className="fw-bold small">{displayName}</div>
+                  <div className="fw-bold small">
+                    {displayName}
+                  </div>
 
                   <div
                     className="text-muted xsmall"
@@ -237,16 +369,28 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </button>
                 </li>
 
-                {role === 'student' && (
-                  <li>
-                    <button
-                      className="dropdown-item rounded-3 d-flex align-items-center gap-2 py-2"
-                      onClick={() => handleNavClick('profile')}
-                    >
-                      <i className="bi bi-person-badge text-primary"></i>
-                      Student Profile
-                    </button>
-                  </li>
+                {isStudent && (
+                  <>
+                    <li>
+                      <button
+                        className="dropdown-item rounded-3 d-flex align-items-center gap-2 py-2"
+                        onClick={() => handleNavClick('my-courses')}
+                      >
+                        <i className="bi bi-book-half text-primary"></i>
+                        My Enrolled Courses
+                      </button>
+                    </li>
+
+                    <li>
+                      <button
+                        className="dropdown-item rounded-3 d-flex align-items-center gap-2 py-2"
+                        onClick={() => handleNavClick('profile')}
+                      >
+                        <i className="bi bi-person-badge text-primary"></i>
+                        Student Profile
+                      </button>
+                    </li>
+                  </>
                 )}
 
                 <li>
@@ -269,7 +413,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </button>
                 </li>
 
-                {role !== 'teacher' && (
+                {!isTeacher && (
                   <li>
                     <button
                       className="dropdown-item rounded-3 d-flex align-items-center gap-2 py-2"
@@ -315,7 +459,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {/* MOBILE MENU BUTTON */}
-
           <button
             onClick={() => setMobileMenuOpen((previous) => !previous)}
             className="navbar-toggler border-0 shadow-none p-2 rounded-circle d-lg-none"
@@ -332,17 +475,17 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* MAIN NAVIGATION */}
-
         <div
           className={`collapse navbar-collapse ${
-            mobileMenuOpen ? 'show mt-3 p-3 rounded-4 glass-card' : ''
+            mobileMenuOpen
+              ? 'show mt-3 p-3 rounded-4 glass-card'
+              : ''
           }`}
           id="navbarNav"
         >
           <ul className="navbar-nav mx-auto align-items-lg-center gap-1 gap-lg-1 fw-medium small">
 
             {/* HOME */}
-
             <li className="nav-item">
               <button
                 onClick={() => handleNavClick('landing')}
@@ -358,7 +501,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             </li>
 
             {/* DASHBOARD */}
-
             {user && (
               <li className="nav-item">
                 <button
@@ -372,7 +514,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             {/* ROLE-SPECIFIC NAVIGATION */}
-
             {user &&
               navItems.map((item) => (
                 <li className="nav-item" key={item.view}>
@@ -387,7 +528,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               ))}
 
             {/* ABOUT */}
-
             <li className="nav-item">
               <button
                 onClick={() => handleNavClick('about')}
@@ -399,7 +539,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             </li>
 
             {/* CONTACT */}
-
             <li className="nav-item">
               <button
                 onClick={() => handleNavClick('contact')}
@@ -412,7 +551,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </ul>
 
           {/* MOBILE LOGIN AND REGISTER */}
-
           {!user && (
             <div className="d-flex d-sm-none flex-column gap-2 mt-3 pt-3 border-top border-subtle">
               <button
@@ -436,4 +574,5 @@ export const Navbar: React.FC<NavbarProps> = ({
   );
 };
 
+export { Navbar };
 export default Navbar;
