@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
+import API from '../services/api';
 
 type Day = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri';
 
@@ -44,33 +45,31 @@ export const RoutinePage: React.FC = () => {
     Fri: 'Friday',
   };
 
-  // Fetch routine from MySQL backend
+  // FETCH ROUTINE FROM DEPLOYED BACKEND
   const fetchRoutine = async () => {
     try {
       setLoading(true);
       setError('');
 
-      const response = await fetch('http://localhost:5000/api/routine');
+      const response = await API.get<RoutineApiResponse>('/routine');
 
-      if (!response.ok) {
-        throw new Error(`Server error: ${response.status}`);
-      }
-
-      const result: RoutineApiResponse = await response.json();
+      const result = response.data;
 
       if (!result.success || !Array.isArray(result.data)) {
         throw new Error('Invalid routine data received from server.');
       }
 
       setRoutineData(result.data);
+
     } catch (err) {
       console.error('Routine fetch error:', err);
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to load class routine.'
-      );
+      if (axiosErrorMessage(err)) {
+        setError(axiosErrorMessage(err));
+      } else {
+        setError('Failed to load class routine. Please try again.');
+      }
+
     } finally {
       setLoading(false);
     }
@@ -80,7 +79,7 @@ export const RoutinePage: React.FC = () => {
     fetchRoutine();
   }, []);
 
-  // Dynamic summary
+  // DYNAMIC SUMMARY
   const totalClasses = routineData.length;
 
   const lectureClasses = routineData.filter(
@@ -91,7 +90,7 @@ export const RoutinePage: React.FC = () => {
     (item) => item.type === 'Lab'
   ).length;
 
-  // Search and day filtering
+  // SEARCH AND DAY FILTERING
   const filteredSchedule = useMemo(() => {
     return routineData.filter((item) => {
       const matchesDay =
@@ -120,7 +119,7 @@ export const RoutinePage: React.FC = () => {
   return (
     <div className="container max-w-7xl py-4 py-lg-5">
 
-      {/* Header Banner */}
+      {/* HEADER */}
       <div className="glass-card p-4 rounded-4 border mb-4">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
 
@@ -170,7 +169,7 @@ export const RoutinePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Summary Cards */}
+      {/* SUMMARY CARDS */}
       <div className="row g-3 mb-4">
 
         <div className="col-12 col-md-4">
@@ -208,7 +207,7 @@ export const RoutinePage: React.FC = () => {
 
       </div>
 
-      {/* Day Filter */}
+      {/* DAY FILTER */}
       <div className="d-flex flex-wrap align-items-center gap-2 mb-4">
 
         {days.map((day) => (
@@ -228,7 +227,7 @@ export const RoutinePage: React.FC = () => {
 
       </div>
 
-      {/* Loading State */}
+      {/* LOADING */}
       {loading && (
         <div className="glass-card p-5 rounded-4 text-center mb-3">
           <div
@@ -244,7 +243,7 @@ export const RoutinePage: React.FC = () => {
         </div>
       )}
 
-      {/* Error State */}
+      {/* ERROR */}
       {!loading && error && (
         <div className="alert alert-danger rounded-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
           <div>
@@ -262,7 +261,7 @@ export const RoutinePage: React.FC = () => {
         </div>
       )}
 
-      {/* Routine Cards */}
+      {/* ROUTINE CARDS */}
       {!loading && !error && (
         <div className="row g-3">
 
@@ -278,7 +277,6 @@ export const RoutinePage: React.FC = () => {
 
                   <div>
 
-                    {/* Course and Day */}
                     <div className="d-flex align-items-center justify-content-between mb-3">
 
                       <span className="badge bg-primary text-white rounded-pill px-3 py-2 fw-bold">
@@ -295,29 +293,21 @@ export const RoutinePage: React.FC = () => {
                       Course {item.courseId}
                     </h3>
 
-                    {/* Start Time */}
                     <div className="text-secondary small mb-2 d-flex align-items-center gap-2">
                       <i className="bi bi-clock text-primary"></i>
-                      <span>
-                        Start: {item.startTime}
-                      </span>
+                      <span>Start: {item.startTime}</span>
                     </div>
 
-                    {/* End Time */}
                     <div className="text-secondary small mb-2 d-flex align-items-center gap-2">
                       <i className="bi bi-clock-history text-primary"></i>
-                      <span>
-                        End: {item.endTime}
-                      </span>
+                      <span>End: {item.endTime}</span>
                     </div>
 
-                    {/* Room */}
                     <div className="text-secondary small mb-2 d-flex align-items-center gap-2">
                       <i className="bi bi-geo-alt text-danger"></i>
                       <span>{item.room}</span>
                     </div>
 
-                    {/* Instructor */}
                     <div className="text-secondary small mb-3 d-flex align-items-center gap-2">
                       <i className="bi bi-person-badge text-success"></i>
                       <span>{item.instructor}</span>
@@ -325,7 +315,6 @@ export const RoutinePage: React.FC = () => {
 
                   </div>
 
-                  {/* Class Type */}
                   <div className="pt-3 border-top d-flex align-items-center justify-content-between">
 
                     <span className="text-muted small">
@@ -370,4 +359,28 @@ export const RoutinePage: React.FC = () => {
 
     </div>
   );
+};
+
+// FRIENDLY API ERROR MESSAGE
+const axiosErrorMessage = (error: unknown): string => {
+  if (typeof error === 'object' && error !== null && 'response' in error) {
+    const response = (error as {
+      response?: {
+        status?: number;
+        data?: {
+          message?: string;
+        };
+      };
+    }).response;
+
+    if (response?.data?.message) {
+      return response.data.message;
+    }
+
+    if (response?.status) {
+      return `Server error: ${response.status}`;
+    }
+  }
+
+  return '';
 };
