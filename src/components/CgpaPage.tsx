@@ -34,44 +34,55 @@ interface SavedSemester {
 }
 
 const GRADE_POINTS: Record<string, number> = {
-  'A+': 4.0,
-  'A': 4.0,
-  'A-': 3.7,
-  'B+': 3.3,
-  'B': 3.0,
-  'B-': 2.7,
-  'C+': 2.3,
-  'C': 2.0,
-  'D': 1.0,
-  'F': 0.0,
+  'A+': 4.00,
+  'A': 3.75,
+  'A-': 3.50,
+  'B+': 3.25,
+  'B': 3.00,
+  'B-': 2.75,
+  'C+': 2.50,
+  'C': 2.25,
+  'D': 2.00,
+  'F': 0.00,
 };
 
-const getAuthToken = (): string | null => {
-  return (
-    localStorage.getItem('token') ||
-    sessionStorage.getItem('token')
-  );
-};
+const SPECIAL_GRADES = ['I', 'W', 'S', 'AB'];
+
+const GRADE_OPTIONS = [
+  ...Object.keys(GRADE_POINTS),
+  ...SPECIAL_GRADES,
+];
+
+const GRADE_DETAILS = [
+  { marks: '80–100', grade: 'A+', point: '4.00' },
+  { marks: '75–<80', grade: 'A', point: '3.75' },
+  { marks: '70–<75', grade: 'A-', point: '3.50' },
+  { marks: '65–<70', grade: 'B+', point: '3.25' },
+  { marks: '60–<65', grade: 'B', point: '3.00' },
+  { marks: '55–<60', grade: 'B-', point: '2.75' },
+  { marks: '50–<55', grade: 'C+', point: '2.50' },
+  { marks: '45–<50', grade: 'C', point: '2.25' },
+  { marks: '40–<45', grade: 'D', point: '2.00' },
+  { marks: 'Below 40', grade: 'F', point: '0.00' },
+];
+
+const getAuthToken = (): string | null =>
+  localStorage.getItem('token') ||
+  sessionStorage.getItem('token');
 
 const getSemesterList = (response: any): SavedSemester[] => {
-  if (Array.isArray(response)) {
-    return response;
-  }
-
-  if (Array.isArray(response?.semesters)) {
-    return response.semesters;
-  }
-
-  if (Array.isArray(response?.data)) {
-    return response.data;
-  }
-
-  if (Array.isArray(response?.results)) {
-    return response.results;
-  }
-
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.semesters)) return response.semesters;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.results)) return response.results;
   return [];
 };
+
+const isGpaGrade = (grade: string): boolean =>
+  Object.prototype.hasOwnProperty.call(GRADE_POINTS, grade);
+
+const getGradePoint = (grade: string): number =>
+  GRADE_POINTS[grade] ?? 0;
 
 export const CgpaPage: React.FC = () => {
   const [courses, setCourses] = useState<CourseEntry[]>([
@@ -102,9 +113,8 @@ export const CgpaPage: React.FC = () => {
   ]);
 
   const [semesterName, setSemesterName] = useState('');
-
-  const [prevGpa, setPrevGpa] = useState<number>(3.85);
-  const [prevCredits, setPrevCredits] = useState<number>(90);
+  const [prevGpa, setPrevGpa] = useState<number>(0);
+  const [prevCredits, setPrevCredits] = useState<number>(0);
 
   const [savedSemesters, setSavedSemesters] = useState<SavedSemester[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -114,10 +124,7 @@ export const CgpaPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  // ======================================
-  // LOAD SAVED CGPA RESULTS
-  // ======================================
-
+  // LOAD SAVED RESULTS
   const loadSavedResults = async () => {
     const token = getAuthToken();
 
@@ -129,13 +136,10 @@ export const CgpaPage: React.FC = () => {
 
     try {
       setErrorMessage('');
-
       const response = await getCgpaResults(token);
-
       setSavedSemesters(getSemesterList(response));
     } catch (error: any) {
       console.error('CGPA loading error:', error);
-
       setErrorMessage(
         error.response?.data?.message ||
         'Unable to load saved CGPA results.'
@@ -149,45 +153,36 @@ export const CgpaPage: React.FC = () => {
     loadSavedResults();
   }, []);
 
-  // ======================================
   // ADD COURSE
-  // ======================================
-
   const handleAddCourse = () => {
-    setCourses((previousCourses) => [
-      ...previousCourses,
+    setCourses((previous) => [
+      ...previous,
       {
         id: Date.now().toString(),
-        name: `Course ${previousCourses.length + 1}`,
+        name: `Course ${previous.length + 1}`,
         credits: 3,
         grade: 'A',
       },
     ]);
   };
 
-  // ======================================
   // REMOVE COURSE
-  // ======================================
-
   const handleRemoveCourse = (id: string) => {
-    if (courses.length > 1) {
-      setCourses((previousCourses) =>
-        previousCourses.filter((course) => course.id !== id)
-      );
-    }
+    if (courses.length <= 1) return;
+
+    setCourses((previous) =>
+      previous.filter((course) => course.id !== id)
+    );
   };
 
-  // ======================================
   // UPDATE COURSE
-  // ======================================
-
   const handleUpdateCourse = (
     id: string,
     field: keyof CourseEntry,
     value: string | number
   ) => {
-    setCourses((previousCourses) =>
-      previousCourses.map((course) =>
+    setCourses((previous) =>
+      previous.map((course) =>
         course.id === id
           ? { ...course, [field]: value }
           : course
@@ -195,19 +190,22 @@ export const CgpaPage: React.FC = () => {
     );
   };
 
-  // ======================================
-  // GPA CALCULATIONS
-  // ======================================
+  // GPA CALCULATION
+  // I, W, S and AB are excluded from GPA and attempted credits.
+  // F is included in attempted credits with 0.00 grade points.
 
-  const currentSemesterCredits = courses.reduce(
+  const eligibleCourses = courses.filter((course) =>
+    isGpaGrade(course.grade)
+  );
+
+  const currentSemesterCredits = eligibleCourses.reduce(
     (sum, course) => sum + course.credits,
     0
   );
 
-  const currentSemesterPoints = courses.reduce(
+  const currentSemesterPoints = eligibleCourses.reduce(
     (sum, course) =>
-      sum +
-      course.credits * (GRADE_POINTS[course.grade] ?? 0),
+      sum + course.credits * getGradePoint(course.grade),
     0
   );
 
@@ -227,10 +225,11 @@ export const CgpaPage: React.FC = () => {
       ? totalCombinedPoints / totalCombinedCredits
       : 0;
 
-  // ======================================
-  // SAVE CGPA RESULTS
-  // ======================================
+  const excludedCourses = courses.filter(
+    (course) => SPECIAL_GRADES.includes(course.grade)
+  ).length;
 
+  // SAVE RESULTS
   const handleSaveResults = async () => {
     setErrorMessage('');
     setSuccessMessage('');
@@ -265,7 +264,7 @@ export const CgpaPage: React.FC = () => {
       !Number.isInteger(prevCredits) ||
       prevCredits < 0
     ) {
-      setErrorMessage('Previous credits must be a non-negative whole number.');
+      setErrorMessage('Previous attempted credits must be a non-negative whole number.');
       return;
     }
 
@@ -275,15 +274,19 @@ export const CgpaPage: React.FC = () => {
         !Number.isInteger(course.credits) ||
         course.credits < 1 ||
         course.credits > 6 ||
-        !Object.prototype.hasOwnProperty.call(
-          GRADE_POINTS,
-          course.grade
-        )
+        !GRADE_OPTIONS.includes(course.grade)
     );
 
     if (invalidCourse) {
       setErrorMessage(
-        'Check your courses. Each course needs a name, 1–6 credits, and a valid grade.'
+        'Each course needs a name, 1–6 credits, and a valid Metropolitan University grade.'
+      );
+      return;
+    }
+
+    if (currentSemesterCredits === 0) {
+      setErrorMessage(
+        'At least one course must have a GPA-counted grade. I, W, S and AB are excluded.'
       );
       return;
     }
@@ -307,11 +310,9 @@ export const CgpaPage: React.FC = () => {
 
       setSuccessMessage('Semester results saved successfully!');
       setSemesterName('');
-
       await loadSavedResults();
     } catch (error: any) {
       console.error('CGPA saving error:', error);
-
       setErrorMessage(
         error.response?.data?.message ||
         'Unable to save CGPA results. Please try again.'
@@ -321,10 +322,7 @@ export const CgpaPage: React.FC = () => {
     }
   };
 
-  // ======================================
   // DELETE SAVED SEMESTER
-  // ======================================
-
   const handleDeleteSemester = async (semesterId: number) => {
     const token = getAuthToken();
 
@@ -333,11 +331,9 @@ export const CgpaPage: React.FC = () => {
       return;
     }
 
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this semester result?'
-    );
-
-    if (!confirmed) return;
+    if (!window.confirm('Are you sure you want to delete this semester result?')) {
+      return;
+    }
 
     setDeletingId(semesterId);
     setErrorMessage('');
@@ -346,8 +342,8 @@ export const CgpaPage: React.FC = () => {
     try {
       await deleteCgpaResults(semesterId, token);
 
-      setSavedSemesters((previousSemesters) =>
-        previousSemesters.filter(
+      setSavedSemesters((previous) =>
+        previous.filter(
           (semester) => semester.semester_id !== semesterId
         )
       );
@@ -355,7 +351,6 @@ export const CgpaPage: React.FC = () => {
       setSuccessMessage('Semester result deleted successfully!');
     } catch (error: any) {
       console.error('CGPA deletion error:', error);
-
       setErrorMessage(
         error.response?.data?.message ||
         'Unable to delete semester result.'
@@ -365,41 +360,35 @@ export const CgpaPage: React.FC = () => {
     }
   };
 
-  // ======================================
-  // RENDER PAGE
-  // ======================================
-
   return (
-    <div className="container max-w-7xl py-4 py-lg-5">
+    <div className="container py-4 py-lg-5">
 
       {/* HEADER */}
-
       <div className="glass-card p-4 rounded-4 border mb-4">
-        <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-semibold mb-2 d-inline-block">
-          Academic Standing Tool
+        <span className="badge bg-primary-subtle text-primary rounded-pill px-3 py-2 mb-2">
+          Metropolitan University Grading System
         </span>
 
-        <h1 className="h3 fw-extrabold text-body mb-1">
+        <h1 className="h3 fw-bold text-body mb-1">
           CGPA Calculator
         </h1>
 
         <p className="text-secondary small mb-0">
-          Calculate your semester GPA and overall cumulative GPA on a standard 4.0 grading scale.
+          Calculate your semester GPA and cumulative CGPA using the official Metropolitan University grading scale.
         </p>
       </div>
 
-      {/* ALERT MESSAGES */}
-
+      {/* ALERTS */}
       {errorMessage && (
         <div className="alert alert-danger rounded-3">
-          <i className="bi bi-exclamation-triangle-fill me-2"></i>
+          <i className="bi bi-exclamation-triangle-fill me-2" />
           {errorMessage}
         </div>
       )}
 
       {successMessage && (
         <div className="alert alert-success rounded-3">
-          <i className="bi bi-check-circle-fill me-2"></i>
+          <i className="bi bi-check-circle-fill me-2" />
           {successMessage}
         </div>
       )}
@@ -407,29 +396,27 @@ export const CgpaPage: React.FC = () => {
       <div className="row g-4">
 
         {/* LEFT COLUMN */}
-
         <div className="col-lg-8">
 
           <div className="glass-card p-4 rounded-4 border">
 
             <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-              <h2 className="h5 fw-extrabold text-body mb-0">
+              <h2 className="h5 fw-bold text-body mb-0">
                 Semester Course Grades
               </h2>
 
               <button
                 onClick={handleAddCourse}
-                className="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold"
+                className="btn btn-outline-primary btn-sm rounded-pill px-3"
               >
-                <i className="bi bi-plus-lg me-1"></i>
+                <i className="bi bi-plus-lg me-1" />
                 Add Course
               </button>
             </div>
 
             {/* SEMESTER NAME */}
-
             <div className="mb-4">
-              <label className="form-label small fw-semibold text-body">
+              <label className="form-label small fw-semibold">
                 Semester Name
               </label>
 
@@ -443,23 +430,21 @@ export const CgpaPage: React.FC = () => {
             </div>
 
             {/* COURSE TABLE */}
-
             <div className="table-responsive">
-              <table className="table table-borderless align-middle mb-0">
-
+              <table className="table table-borderless align-middle">
                 <thead>
-                  <tr className="text-muted xsmall border-bottom">
-                    <th style={{ width: '45%' }}>Course Name</th>
-                    <th style={{ width: '25%' }}>Credit Hours</th>
-                    <th style={{ width: '25%' }}>Grade</th>
-                    <th style={{ width: '5%' }}></th>
+                  <tr className="text-muted small border-bottom">
+                    <th>Course Name</th>
+                    <th>Credits</th>
+                    <th>Grade</th>
+                    <th>Points</th>
+                    <th />
                   </tr>
                 </thead>
 
                 <tbody>
                   {courses.map((course) => (
                     <tr key={course.id}>
-
                       <td>
                         <input
                           type="text"
@@ -488,10 +473,7 @@ export const CgpaPage: React.FC = () => {
                               'credits',
                               Math.max(
                                 1,
-                                Math.min(
-                                  6,
-                                  parseInt(e.target.value, 10) || 1
-                                )
+                                Math.min(6, parseInt(e.target.value, 10) || 1)
                               )
                             )
                           }
@@ -510,137 +492,137 @@ export const CgpaPage: React.FC = () => {
                             )
                           }
                         >
-                          {Object.keys(GRADE_POINTS).map((grade) => (
+                          {GRADE_OPTIONS.map((grade) => (
                             <option key={grade} value={grade}>
-                              {grade} ({GRADE_POINTS[grade].toFixed(1)})
+                              {grade}
+                              {isGpaGrade(grade)
+                                ? ` (${getGradePoint(grade).toFixed(2)})`
+                                : ' (Excluded)'}
                             </option>
                           ))}
                         </select>
                       </td>
 
+                      <td className="small fw-bold text-primary">
+                        {isGpaGrade(course.grade)
+                          ? getGradePoint(course.grade).toFixed(2)
+                          : '—'}
+                      </td>
+
                       <td>
                         <button
                           onClick={() => handleRemoveCourse(course.id)}
-                          className="btn btn-link text-danger p-0 text-decoration-none"
-                          title="Remove Course"
+                          className="btn btn-link text-danger p-0"
+                          title="Remove course"
                           disabled={courses.length === 1}
                         >
-                          <i className="bi bi-x-circle-fill fs-5"></i>
+                          <i className="bi bi-x-circle-fill fs-5" />
                         </button>
                       </td>
-
                     </tr>
                   ))}
                 </tbody>
-
               </table>
             </div>
 
-            {/* SAVE BUTTON */}
+            {excludedCourses > 0 && (
+              <div className="alert alert-info small mt-3 mb-0">
+                {excludedCourses} course(s) with I, W, S or AB grades are excluded from GPA calculation and attempted credits.
+              </div>
+            )}
 
+            {/* SAVE */}
             <div className="mt-4">
               <button
                 onClick={handleSaveResults}
                 disabled={isSaving}
-                className="btn btn-primary rounded-pill px-4 py-2 fw-bold bg-gradient-accent border-0"
+                className="btn btn-primary rounded-pill px-4 py-2 fw-bold"
               >
                 {isSaving ? (
                   <>
-                    <span className="spinner-border spinner-border-sm me-2"></span>
+                    <span className="spinner-border spinner-border-sm me-2" />
                     Saving Results...
                   </>
                 ) : (
                   <>
-                    <i className="bi bi-cloud-arrow-up-fill me-2"></i>
+                    <i className="bi bi-cloud-arrow-up-fill me-2" />
                     Save Semester Results
                   </>
                 )}
               </button>
             </div>
-
           </div>
 
-          {/* SAVED SEMESTER HISTORY */}
-
+          {/* SAVED HISTORY */}
           <div className="glass-card p-4 rounded-4 border mt-4">
 
-            <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-              <h2 className="h5 fw-extrabold text-body mb-0">
-                <i className="bi bi-clock-history text-primary me-2"></i>
+            <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <h2 className="h5 fw-bold text-body mb-0">
+                <i className="bi bi-clock-history text-primary me-2" />
                 Saved Semester History
               </h2>
 
               <button
                 onClick={loadSavedResults}
-                className="btn btn-outline-primary btn-sm rounded-pill px-3"
+                className="btn btn-outline-primary btn-sm rounded-pill"
                 disabled={isLoading}
               >
-                <i className="bi bi-arrow-clockwise me-1"></i>
+                <i className="bi bi-arrow-clockwise me-1" />
                 Refresh
               </button>
             </div>
 
             {isLoading ? (
               <div className="text-center py-4">
-                <div className="spinner-border text-primary"></div>
-                <p className="text-secondary small mt-2 mb-0">
+                <div className="spinner-border text-primary" />
+                <p className="text-secondary small mt-2">
                   Loading saved results...
                 </p>
               </div>
             ) : savedSemesters.length === 0 ? (
               <div className="text-center py-4">
-                <i className="bi bi-journal-x fs-1 text-secondary"></i>
+                <i className="bi bi-journal-x fs-1 text-secondary" />
                 <p className="text-secondary mt-2 mb-0">
                   No saved semester results yet.
                 </p>
               </div>
             ) : (
               <div className="d-flex flex-column gap-3">
-
                 {savedSemesters.map((semester) => (
                   <div
                     key={semester.semester_id}
                     className="border rounded-3 p-3"
                   >
-
                     <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
-
                       <div>
                         <h3 className="h6 fw-bold text-body mb-1">
                           {semester.semester_name}
                         </h3>
-
                         <span className="text-secondary small">
-                          {semester.semester_credits} Semester Credits
+                          {semester.semester_credits} GPA-counted credits
                         </span>
                       </div>
 
                       <button
-                        onClick={() =>
-                          handleDeleteSemester(semester.semester_id)
-                        }
+                        onClick={() => handleDeleteSemester(semester.semester_id)}
                         disabled={deletingId === semester.semester_id}
                         className="btn btn-outline-danger btn-sm rounded-pill"
                       >
                         {deletingId === semester.semester_id ? (
-                          <span className="spinner-border spinner-border-sm"></span>
+                          <span className="spinner-border spinner-border-sm" />
                         ) : (
                           <>
-                            <i className="bi bi-trash me-1"></i>
+                            <i className="bi bi-trash me-1" />
                             Delete
                           </>
                         )}
                       </button>
-
                     </div>
 
                     <div className="row g-2 mt-2">
-
                       <div className="col-4">
                         <div className="bg-primary-subtle text-primary rounded-3 p-2 text-center">
-                          <div className="xsmall fw-semibold">
-                            Semester GPA
-                          </div>
+                          <div className="small fw-semibold">Semester GPA</div>
                           <div className="fs-5 fw-bold">
                             {Number(semester.semester_gpa).toFixed(2)}
                           </div>
@@ -649,7 +631,7 @@ export const CgpaPage: React.FC = () => {
 
                       <div className="col-4">
                         <div className="bg-body-tertiary rounded-3 p-2 text-center">
-                          <div className="xsmall text-secondary fw-semibold">
+                          <div className="small text-secondary fw-semibold">
                             Cumulative CGPA
                           </div>
                           <div className="fs-5 fw-bold text-success">
@@ -660,29 +642,26 @@ export const CgpaPage: React.FC = () => {
 
                       <div className="col-4">
                         <div className="bg-body-tertiary rounded-3 p-2 text-center">
-                          <div className="xsmall text-secondary fw-semibold">
+                          <div className="small text-secondary fw-semibold">
                             Previous GPA
                           </div>
-                          <div className="fs-5 fw-bold text-body">
+                          <div className="fs-5 fw-bold">
                             {Number(semester.previous_gpa).toFixed(2)}
                           </div>
                         </div>
                       </div>
-
                     </div>
-
-                    {/* SAVED COURSES */}
 
                     {semester.courses?.length > 0 && (
                       <div className="mt-3">
-                        <div className="small fw-bold text-body mb-2">
+                        <div className="small fw-bold mb-2">
                           Course Details
                         </div>
 
                         <div className="table-responsive">
                           <table className="table table-sm align-middle mb-0">
                             <thead>
-                              <tr className="text-secondary xsmall">
+                              <tr className="text-secondary small">
                                 <th>Course</th>
                                 <th>Credits</th>
                                 <th>Grade</th>
@@ -692,12 +671,10 @@ export const CgpaPage: React.FC = () => {
                             <tbody>
                               {semester.courses.map((course, index) => (
                                 <tr key={course.course_id ?? index}>
-                                  <td className="small text-body">
+                                  <td className="small">
                                     {course.course_name ?? course.name}
                                   </td>
-                                  <td className="small text-body">
-                                    {course.credits}
-                                  </td>
+                                  <td className="small">{course.credits}</td>
                                   <td className="small fw-bold text-primary">
                                     {course.grade}
                                   </td>
@@ -708,54 +685,41 @@ export const CgpaPage: React.FC = () => {
                         </div>
                       </div>
                     )}
-
                   </div>
                 ))}
-
               </div>
             )}
-
           </div>
-
         </div>
 
         {/* RIGHT COLUMN */}
-
         <div className="col-lg-4">
 
           {/* GPA SUMMARY */}
-
           <div className="glass-card p-4 rounded-4 border mb-4">
-
-            <h2 className="h6 fw-extrabold text-body mb-3">
+            <h2 className="h6 fw-bold text-body mb-3">
               GPA Calculation Results
             </h2>
 
             <div className="p-3 rounded-3 bg-primary-subtle text-primary mb-3">
-              <div className="xsmall text-uppercase fw-semibold mb-1">
+              <div className="small text-uppercase fw-semibold mb-1">
                 Current Semester GPA
               </div>
-
-              <div className="display-6 fw-extrabold mb-0">
+              <div className="display-6 fw-bold mb-0">
                 {semesterGpa.toFixed(2)}
               </div>
-
-              <div className="xsmall">
-                {currentSemesterCredits} Total Semester Credits
+              <div className="small">
+                {currentSemesterCredits} GPA-counted credits
               </div>
             </div>
 
-            {/* PREVIOUS GPA */}
-
-            <div className="p-3 rounded-3 bg-body-tertiary border mb-3">
-
+            {/* PREVIOUS RECORD */}
+            <div className="p-3 rounded-3 bg-body-tertiary border">
               <div className="row g-2 mb-2">
-
                 <div className="col-6">
-                  <label className="form-label xsmall text-muted mb-1">
-                    Previous GPA
+                  <label className="form-label small text-muted">
+                    Previous CGPA
                   </label>
-
                   <input
                     type="number"
                     step="0.01"
@@ -764,69 +728,87 @@ export const CgpaPage: React.FC = () => {
                     className="form-control form-control-sm rounded-3"
                     value={prevGpa}
                     onChange={(e) =>
-                      setPrevGpa(parseFloat(e.target.value) || 0)
+                      setPrevGpa(
+                        e.target.value === '' ? 0 : Number(e.target.value)
+                      )
                     }
                   />
                 </div>
 
                 <div className="col-6">
-                  <label className="form-label xsmall text-muted mb-1">
-                    Previous Credits
+                  <label className="form-label small text-muted">
+                    Previous Attempted Credits
                   </label>
-
                   <input
                     type="number"
                     min="0"
+                    step="1"
                     className="form-control form-control-sm rounded-3"
                     value={prevCredits}
                     onChange={(e) =>
-                      setPrevCredits(parseInt(e.target.value, 10) || 0)
+                      setPrevCredits(
+                        e.target.value === '' ? 0 : Number(e.target.value)
+                      )
                     }
                   />
                 </div>
-
               </div>
 
-              <div className="pt-2 border-top border-subtle d-flex justify-content-between align-items-center">
-                <span className="fw-bold xsmall text-body">
-                  Overall Cumulative CGPA:
+              <div className="pt-2 border-top d-flex justify-content-between align-items-center">
+                <span className="fw-bold small">
+                  Overall CGPA
                 </span>
-
-                <span className="fs-4 fw-extrabold text-success">
+                <span className="fs-4 fw-bold text-success">
                   {overallCgpa.toFixed(2)}
                 </span>
               </div>
-
             </div>
 
+            <p className="text-secondary small mt-3 mb-0">
+              Enter your previous CGPA and total GPA-counted attempted credits to calculate your cumulative result.
+            </p>
           </div>
 
-          {/* GRADING SCALE */}
-
-          <div className="glass-card p-3.5 rounded-4 border xsmall">
-
-            <h3 className="fw-bold text-body mb-2 fs-6">
-              Standard 4.0 Grading Scale
+          {/* OFFICIAL GRADING SCALE */}
+          <div className="glass-card p-3 rounded-4 border">
+            <h3 className="fw-bold text-body mb-3 fs-6">
+              Metropolitan University Grading Scale
             </h3>
 
-            <div className="row g-1 text-muted">
-              <div className="col-6">A / A+ : 4.00</div>
-              <div className="col-6">A- : 3.70</div>
-              <div className="col-6">B+ : 3.30</div>
-              <div className="col-6">B : 3.00</div>
-              <div className="col-6">B- : 2.70</div>
-              <div className="col-6">C+ : 2.30</div>
-              <div className="col-6">C : 2.00</div>
-              <div className="col-6">D : 1.00</div>
-              <div className="col-6">F : 0.00</div>
+            <div className="table-responsive">
+              <table className="table table-sm align-middle mb-2">
+                <thead>
+                  <tr className="small text-secondary">
+                    <th>Marks</th>
+                    <th>Grade</th>
+                    <th className="text-end">Points</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {GRADE_DETAILS.map((item) => (
+                    <tr key={item.grade}>
+                      <td className="small">{item.marks}</td>
+                      <td className="fw-bold">{item.grade}</td>
+                      <td className="text-end fw-semibold">
+                        {item.point}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
+            <div className="small text-secondary border-top pt-2">
+              <strong>Special grades:</strong> I, W, S and AB are excluded from GPA calculation.
+              <br />
+              <strong>F:</strong> 0.00 points and included in attempted credits.
+              <br />
+              <strong>D:</strong> Minimum passing grade.
+            </div>
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 };

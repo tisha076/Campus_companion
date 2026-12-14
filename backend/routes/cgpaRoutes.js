@@ -5,18 +5,27 @@ import { verifyToken } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
+// Metropolitan University official grading scale
 const GRADE_POINTS = {
-  "A+": 4.0,
-  "A": 4.0,
-  "A-": 3.7,
-  "B+": 3.3,
-  "B": 3.0,
-  "B-": 2.7,
-  "C+": 2.3,
-  "C": 2.0,
-  "D": 1.0,
-  "F": 0.0
+  "A+": 4.00,
+  "A": 3.75,
+  "A-": 3.50,
+  "B+": 3.25,
+  "B": 3.00,
+  "B-": 2.75,
+  "C+": 2.50,
+  "C": 2.25,
+  "D": 2.00,
+  "F": 0.00,
+
+  // Special grades: excluded from GPA and attempted credits
+  "I": 0.00,
+  "W": 0.00,
+  "S": 0.00,
+  "AB": 0.00
 };
+
+const EXCLUDED_GRADES = ["I", "W", "S", "AB"];
 
 // GET SAVED CGPA RESULTS
 router.get("/", verifyToken, async (req, res) => {
@@ -42,15 +51,15 @@ router.get("/", verifyToken, async (req, res) => {
       semester.courses = courses;
     }
 
-    res.json({
+    return res.status(200).json({
       success: true,
       semesters
     });
-
   } catch (error) {
     console.error("Fetch CGPA error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
+      success: false,
       message: "Failed to fetch CGPA results."
     });
   }
@@ -74,6 +83,7 @@ router.post("/", verifyToken, async (req, res) => {
       courses.length === 0
     ) {
       return res.status(400).json({
+        success: false,
         message: "Semester name and course details are required."
       });
     }
@@ -89,6 +99,7 @@ router.post("/", verifyToken, async (req, res) => {
       prevCredits < 0
     ) {
       return res.status(400).json({
+        success: false,
         message: "Invalid previous GPA or credits."
       });
     }
@@ -101,24 +112,30 @@ router.post("/", verifyToken, async (req, res) => {
     for (const course of courses) {
       const name = String(course.name || "").trim();
       const credits = Number(course.credits);
-      const grade = String(course.grade || "").toUpperCase();
+      const grade = String(course.grade || "").trim().toUpperCase();
 
       if (
         !name ||
         !Number.isInteger(credits) ||
         credits < 1 ||
         credits > 6 ||
-        GRADE_POINTS[grade] === undefined
+        !Object.prototype.hasOwnProperty.call(GRADE_POINTS, grade)
       ) {
         return res.status(400).json({
+          success: false,
           message: "Invalid course name, credits, or grade."
         });
       }
 
       const gradePoint = GRADE_POINTS[grade];
+      const excluded = EXCLUDED_GRADES.includes(grade);
 
-      totalCredits += credits;
-      totalPoints += credits * gradePoint;
+      // I, W, S and AB are saved but excluded from GPA credits.
+      // F is included in attempted credits with 0.00 grade points.
+      if (!excluded) {
+        totalCredits += credits;
+        totalPoints += credits * gradePoint;
+      }
 
       validCourses.push({
         name,
@@ -128,7 +145,8 @@ router.post("/", verifyToken, async (req, res) => {
       });
     }
 
-    const semesterGpa = totalPoints / totalCredits;
+    const semesterGpa =
+      totalCredits > 0 ? totalPoints / totalCredits : 0;
 
     const combinedCredits = prevCredits + totalCredits;
 
@@ -170,18 +188,19 @@ router.post("/", verifyToken, async (req, res) => {
       );
     }
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "CGPA results saved successfully.",
       semesterId,
       semesterGpa: Number(semesterGpa.toFixed(2)),
-      cumulativeCgpa: Number(cumulativeCgpa.toFixed(2))
+      cumulativeCgpa: Number(cumulativeCgpa.toFixed(2)),
+      semesterCredits: totalCredits
     });
-
   } catch (error) {
     console.error("Save CGPA error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
+      success: false,
       message: "Failed to save CGPA results."
     });
   }
@@ -191,29 +210,38 @@ router.post("/", verifyToken, async (req, res) => {
 router.delete("/:id", verifyToken, async (req, res) => {
   try {
     const userId = req.user.user_id;
+    const semesterId = Number(req.params.id);
+
+    if (!Number.isInteger(semesterId) || semesterId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid semester ID."
+      });
+    }
 
     const [result] = await db.execute(
       `DELETE FROM cgpa_semesters
        WHERE semester_id = ? AND user_id = ?`,
-      [req.params.id, userId]
+      [semesterId, userId]
     );
 
     if (result.affectedRows === 0) {
       return res.status(404).json({
+        success: false,
         message: "Semester record not found."
       });
     }
 
-    res.json({
+    return res.status(200).json({
       success: true,
       message: "CGPA record deleted successfully."
     });
-
   } catch (error) {
     console.error("Delete CGPA error:", error);
 
-    res.status(500).json({
-      message: "Failed to delete CGPA record."
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete CGPA results."
     });
   }
 });
